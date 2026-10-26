@@ -407,7 +407,10 @@ pre.digout .d{color:var(--ink-faint);}
       </div>
       <div class="callout">
         <p><b>AppArmor hlídá, kam smí named psát.</b> Profil <code>/etc/apparmor.d/usr.sbin.named</code> dovoluje <code>/etc/bind/**</code> jen číst a zapisovat jen do <code>/var/cache/bind</code> a <code>/var/lib/bind</code>. Když na sekundárním serveru nastavíte soubor zóny do <code>/etc/bind</code>, přenos zóny skončí chybou <i>permission denied</i>.</p>
-        <p style="margin-bottom:0;"><b>Soužití se systemd-resolved.</b> Od kapitoly 6 běží na obou strojích <code>systemd-resolved</code>, který poslouchá na <code>127.0.0.53</code> a <code>127.0.0.54</code>. named poslouchá na <code>127.0.0.1</code> a na adresách síťových karet — porty 53 se nepřekrývají a obě služby běží vedle sebe. Důsledek: <code>dig jméno</code> <b>bez</b> <code>@serveru</code> se pořád ptá systemd-resolved (a ten 8.8.8.8), ne vašeho BINDu. Svůj server oslovíte jen zápisem <code>dig @127.0.0.1 …</code> nebo <code>dig @192.168.1.1 …</code>.</p>
+        <p style="margin-bottom:0;"><b>Kterého DNS serveru se ptají Server a Klient?</b> Oba mají démona networking a DNS servery v obyčejném souboru <code>/etc/resolv.conf</code>: Klient <code>8.8.8.8</code> a <code>1.1.1.1</code> (z kapitoly 10), Server servery od DHCP školní sítě, které tam zapisuje dhclient. Důsledek: <code>dig jméno</code> <b>bez</b> <code>@serveru</code> se ptá těchto serverů, ne vašeho BINDu. Svůj server oslovíte jen zápisem <code>dig @127.0.0.1 …</code> nebo <code>dig @192.168.1.1 …</code>.</p>
+      </div>
+      <div class="callout">
+        <p style="margin-bottom:0;"><b>Chcete, aby se Server ptal sám sebe?</b> Nestačí přepsat <code>/etc/resolv.conf</code> — rozhraní do školní sítě má DHCP a dhclient soubor při získání zápůjčky přepíše. Správné místo je <code>/etc/dhcp/dhclient.conf</code>: řádek <code>supersede domain-name-servers 127.0.0.1;</code> servery od DHCP <b>nahradí</b> vaším, <code>prepend domain-name-servers 127.0.0.1;</code> dá váš server na <b>první místo</b> a servery od DHCP nechá jako záložní (dhclient.conf(5)). Projeví se po obnovení zápůjčky, např. po <code>systemctl restart networking</code>. V tomto zadání to nepotřebujete — svůj server oslovujete vždy přes <code>dig @adresa</code>.</p>
       </div>
 
       <!-- ===================== B — KONFIGURAČNÍ SOUBORY ===================== -->
@@ -786,15 +789,15 @@ web6    IN  AAAA   2001:db8::10
         <p><b>1. Cíl cvičení</b><br>Student nakonfiguruje službu DNS pomocí systému BIND tak, aby správně fungovala doména vyuka.cz v modelu master–slave. Naučí se vytvořit zónový soubor, registrovat zónu, ověřit její funkčnost a provádět základní diagnostiku.</p>
         <p style="margin:.7rem 0 0;"><b>2. Výchozí stav (kapitoly 5–10)</b></p>
         <ul>
-          <li>2.1 <b>Server</b> — 192.168.1.1/24 v intranetu, druhá karta do školní sítě (NAT), trvalá síť, <code>systemd-resolved</code> s <code>DNS=8.8.8.8</code>.</li>
-          <li>2.2 <b>Klient</b> — 192.168.1.2/24, brána 192.168.1.1, <code>systemd-resolved</code> (od kapitoly 10 <code>DNS=8.8.8.8 1.1.1.1</code>), nástroje <code>dig</code>, <code>host</code>, <code>nslookup</code>.</li>
+          <li>2.1 <b>Server</b> — 192.168.1.1/24 v intranetu, druhá karta do školní sítě (NAT), trvalá síť přes démona networking, DNS servery v <code>/etc/resolv.conf</code> zapisuje dhclient (DHCP školní sítě).</li>
+          <li>2.2 <b>Klient</b> — 192.168.1.2/24, brána 192.168.1.1, v <code>/etc/resolv.conf</code> <code>nameserver 8.8.8.8</code> a <code>1.1.1.1</code> (kapitola 10), nástroje <code>dig</code>, <code>host</code>, <code>nslookup</code>.</li>
           <li>2.3 Klient jde do internetu přes Server (NAT) — <code>apt install</code> na Klientovi funguje.</li>
         </ul>
         <p style="margin:.7rem 0 0;"><b>3. Organizační pokyny</b></p>
         <ul>
           <li>3.1 Pracujte ve dvojici: jeden obsluhuje Server, druhý Klienta, role si v polovině vyměňte.</li>
           <li>3.2 Po <b>každé</b> úpravě konfigurace spusťte <code>named-checkconf</code>, po úpravě zóny <code>named-checkzone</code> — teprve pak reload.</li>
-          <li>3.3 Svůj DNS server oslovujte vždy přes <code>dig @adresa</code> — bez <code>@</code> se ptáte systemd-resolved, tedy 8.8.8.8.</li>
+          <li>3.3 Svůj DNS server oslovujte vždy přes <code>dig @adresa</code> — bez <code>@</code> se ptáte serverů z <code>/etc/resolv.conf</code>, ne svého BINDu.</li>
         </ul>
       </div>
       <div id="act-phases"></div>
@@ -1093,7 +1096,6 @@ ls /etc/bind
 sudo ss -ulpn 'sport = :53'               # kdo poslouchá na portu 53
 | … 192.168.1.1:53  …  users:(("named",…))
 | … 127.0.0.1:53    …  users:(("named",…))
-| … 127.0.0.53%lo:53 … users:(("systemd-resolve",…))    # resolved dál běží vedle
 
 # ===== 2 – funguje jako cache? =====
 dig @127.0.0.1 www.seznam.cz | grep -E 'status|flags|IN\\s+A|Query time'
@@ -1107,7 +1109,7 @@ dig @127.0.0.1 www.seznam.cz | grep -E 'IN\\s+A|Query time'
 sudo rndc dumpdb -cache                   # výpis cache do souboru
 sudo grep -i 'seznam' /var/cache/bind/named_dump.db | head
 `) + answers([
-        ["1 Kontrola instalace", "Služba <code>named</code> je <i>active (running)</i> a <i>enabled</i> (spustí se i po restartu). V <code>/etc/bind</code> jsou jen <code>named.conf</code>, <code>named.conf.options</code>, <code>named.conf.local</code>, <code>named.conf.root-hints</code> a <code>rndc.key</code> — žádné <code>db.*</code> soubory (Debian 13). named poslouchá na 127.0.0.1 a adresách karet, systemd-resolved dál na 127.0.0.53."],
+        ["1 Kontrola instalace", "Služba <code>named</code> je <i>active (running)</i> a <i>enabled</i> (spustí se i po restartu). V <code>/etc/bind</code> jsou jen <code>named.conf</code>, <code>named.conf.options</code>, <code>named.conf.local</code>, <code>named.conf.root-hints</code> a <code>rndc.key</code> — žádné <code>db.*</code> soubory (Debian 13). named poslouchá na 127.0.0.1 a adresách karet — na portu 53 je jediný."],
         ["2 Jak poznám, že jde o cache", "Odpověď má příznak <code>ra</code> (rekurze je dostupná) a <b>nemá</b> <code>aa</code> — server není za seznam.cz autoritativní, odpověď dohledal. Při prvním dotazu je <i>Query time</i> desítky až stovky ms (cesta přes kořen, cz a seznam.cz), při druhém kolem 0 ms a TTL je menší o uplynulé sekundy — odpověď přišla z cache. Záznam je vidět i ve výpisu <code>named_dump.db</code>.<br><b>Když dostanete SERVFAIL nebo timeout:</b> školní síť pravděpodobně nepouští dotazy přímo na kořenové servery. Řešením je přeposílání na veřejný resolver (rozšiřující úloha 2 — <code>forwarders</code>); domluvte se s vyučujícím."]
       ])
     },
@@ -1221,9 +1223,9 @@ dig @8.8.8.8 vyuka.cz +noall +comments +answer +authority | grep -E 'status|flag
 #   nebo NOERROR se skutečnými veřejnými záznamy jejího majitele.
 #   V obou případech NE 192.168.1.1 a bez příznaku aa.
 dig @8.8.8.8 vyuka.cz NS +short          # kdo je za vyuka.cz autoritativní ve veřejném DNS?
-dig vyuka.cz +short                       # POZOR: bez @ = systemd-resolved → 8.8.8.8 = veřejná odpověď
+dig vyuka.cz +short                       # POZOR: bez @ = server z /etc/resolv.conf = veřejná odpověď
 `) + answers([
-        ["6 Proč se odpovědi liší", "Lokální BIND je pro <code>vyuka.cz</code> <b>autoritativní</b> — odpovídá z vlastního zónového souboru (příznak <code>aa</code>, adresa 192.168.1.1). Veřejný resolver 8.8.8.8 o vašem souboru neví nic: projde strom od kořene přes zónu <code>cz.</code> (CZ.NIC) a skončí tam, kam ho pošle <b>delegace</b> v zóně <code>cz.</code>. Naši zónu nikdo do <code>cz.</code> nedelegoval (doménu nevlastníme), takže dostanete NXDOMAIN, nebo data skutečného majitele domény. Adresy 192.168.x.x jsou navíc privátní (RFC 1918) a z internetu by nebyly dostupné. Platí tedy: <b>naše jména fungují jen pro ty, kdo se ptají našeho serveru</b>. Pozor i na <code>dig vyuka.cz</code> bez <code>@</code> — jde přes systemd-resolved na 8.8.8.8, tedy na veřejnou odpověď."]
+        ["6 Proč se odpovědi liší", "Lokální BIND je pro <code>vyuka.cz</code> <b>autoritativní</b> — odpovídá z vlastního zónového souboru (příznak <code>aa</code>, adresa 192.168.1.1). Veřejný resolver 8.8.8.8 o vašem souboru neví nic: projde strom od kořene přes zónu <code>cz.</code> (CZ.NIC) a skončí tam, kam ho pošle <b>delegace</b> v zóně <code>cz.</code>. Naši zónu nikdo do <code>cz.</code> nedelegoval (doménu nevlastníme), takže dostanete NXDOMAIN, nebo data skutečného majitele domény. Adresy 192.168.x.x jsou navíc privátní (RFC 1918) a z internetu by nebyly dostupné. Platí tedy: <b>naše jména fungují jen pro ty, kdo se ptají našeho serveru</b>. Pozor i na <code>dig vyuka.cz</code> bez <code>@</code> — jde na server z <code>/etc/resolv.conf</code> (na Serveru DNS od DHCP školní sítě), tedy pro veřejnou odpověď."]
       ])
     },
     {
@@ -1400,20 +1402,19 @@ host smtp2.vyuka.cz 192.168.1.2
 # ===== F5 – nižší TTL a chování cache =====
 # Server: v db.vyuka.cz změnit  $TTL 3600  →  $TTL 60  a ZVÝŠIT serial
 sudo named-checkzone vyuka.cz /etc/bind/db.vyuka.cz && sudo rndc reload
-# Klient: dotazy na vyuka.cz pošleme přes cache systemd-resolved na Server (jen za běhu):
-IF=$(ip -o -4 addr show | awk '/192\\.168\\.1\\.2\\//{print $2}')
-sudo resolvectl dns "$IF" 192.168.1.1
-sudo resolvectl domain "$IF" '~vyuka.cz'
-sudo resolvectl flush-caches
-dig @127.0.0.53 www.vyuka.cz +noall +answer           # opakujte po několika sekundách
+# autoritativní servery vrací vždy plné TTL ze zóny (primární hned, sekundární po přenosu zóny):
+dig @192.168.1.1 www.vyuka.cz +noall +answer
 | www.vyuka.cz.     60  IN  CNAME  server.vyuka.cz.
 | server.vyuka.cz.  60  IN  A      192.168.1.1
-| …                 47  …           # TTL klesá k 0, pak se resolved zeptá Serveru znovu (opět 60)
-sudo resolvectl revert "$IF"          # vrátit původní nastavení rozhraní
+dig @192.168.1.2 www.vyuka.cz +noall +answer
+# odpočítávání TTL uvidíte jen v cache rekurzivního resolveru — např. v cache BINDu
+# na Serveru u cizího jména (Klient s démonem networking vlastní DNS cache nemá):
+dig @192.168.1.1 www.seznam.cz +noall +answer
+dig @192.168.1.1 www.seznam.cz +noall +answer      # po několika sekundách: TTL nižší
 `) + answers([
         ["F1 Reverzní zóna", "Jméno reverzní zóny se tvoří z adresy sítě pozpátku + <code>.in-addr.arpa</code>: síť 192.168.1.0/24 → <code>1.168.192.in-addr.arpa</code>. Záznam <code>2 IN PTR klient.vyuka.cz.</code> je tedy jméno <code>2.1.168.192.in-addr.arpa.</code> Cíl PTR píšeme vždy s koncovou tečkou — jinak by se k němu připojilo jméno reverzní zóny."],
         ["F2 forward only × first", "S <code>forward only</code> se BIND ptá jen forwarderu; když neodpoví, vrátí SERVFAIL. S <code>forward first</code> (výchozí) to při neúspěchu zkusí sám od kořene. Přeposílání se týká jen jmen, pro která server nemá vlastní (autoritativní) data — zónu vyuka.cz dál obsluhuje sám. Hodí se, když síť nepouští dotazy přímo na kořenové servery (viz podklad školy: chyba REFUSED/nefunkční rekurze přes ISP)."],
-        ["F5 Co ukazuje nižší TTL", "S <code>$TTL 60</code> si resolver (zde cache systemd-resolved na Klientovi) pamatuje záznam jen minutu — TTL v odpovědi klesá k nule a pak se resolver zeptá Serveru znovu. S původními 3600 s by změna záznamu mohla být v cizích cache vidět až po hodině. Správci proto před plánovanou změnou adresy TTL dočasně snižují. Autoritativní server sám TTL neodpočítává — na <code>dig @192.168.1.1</code> uvidíte vždy plnou hodnotu ze zóny."]
+        ["F5 Co ukazuje nižší TTL", "S <code>$TTL 60</code> si každý rekurzivní resolver, který se na vaše záznamy zeptá, pamatuje odpověď nejvýš minutu — pak se musí zeptat znovu. Autoritativní server (primární i sekundární) TTL neodpočítává: na <code>dig @192.168.1.1</code> i <code>@192.168.1.2</code> uvidíte vždy plnou hodnotu ze zóny. Odpočítávání je vidět jen v cache rekurzivního resolveru — tady v cache BINDu na Serveru u cizího jména (www.seznam.cz). Klient s démonem networking vlastní DNS cache nemá. S původními 3600 s by změna záznamu mohla být v cizích cache vidět až po hodině; správci proto před plánovanou změnou adresy TTL dočasně snižují."]
       ])
     }
   ];

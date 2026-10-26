@@ -3,14 +3,16 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>7 Konfigurace síťových rozhraní démonem systemd — IPv6 · Operační systém Linux</title>
-<meta name="description" content="Dual-stack (IPv4 + IPv6) konfigurace sítě Serveru a Klienta démonem systemd-networkd — ULA prefix v intranetu, IPv6 forwarding a nftables firewall bez NAT, systemd-resolved a volitelně Router Advertisement (SLAAC). Kapitola 7, 4 vyučovací hodiny.">
+<title>7 Konfigurace síťových rozhraní — IPv6 (dual-stack) · Operační systém Linux</title>
+<meta name="description" content="Dual-stack (IPv4 + IPv6) konfigurace sítě Serveru a Klienta démonem networking (/etc/network/interfaces) — ULA prefix v intranetu, IPv6 forwarding a nftables firewall bez NAT a volitelně Router Advertisement démonem radvd (SLAAC). Kapitola 7, 4 vyučovací hodiny.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
 <style>
 /* ============================================================================
-   KAPITOLA 7 — Konfigurace síťových rozhraní démonem systemd — IPv6 — Edu-Linux (SPŠ EI Ostrava)
+   KAPITOLA 7 — Konfigurace síťových rozhraní — IPv6 (dual-stack) — Edu-Linux (SPŠ EI Ostrava)
+   Přepracováno 2026-10: místo systemd-networkd démon networking (standard Školy X od kap. 6),
+   Router Advertisement v bonusu vysílá radvd.
    Vychází ze sdílené šablony kapitoly/_sablona-kapitoly.html (Robot blue /
    Electric green dle spsei_logo_manual_tisk.pdf) a strukturně z kapitoly 6
    (06-konfigurace-site-demony.html) — stejné HTML/CSS/vykreslovací JS,
@@ -342,7 +344,7 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
     <section id="zkoumani">
       <span class="eyebrow">Investigate <span class="phase-en">· Zkoumání</span></span>
       <h2>IPv6 a dual-stack — dvě rodiny adres na jednom rozhraní</h2>
-      <p class="lede">V kapitole 6 jste síť Školy X nastavili trvale a IPv4 funguje i po restartu. Dnes tutéž síť rozšíříte o <b>IPv6</b>: každé rozhraní bude mít <b>IPv4 i IPv6 adresu zároveň</b> (tzv. <i>dual-stack</i>) a obě rodiny musí fungovat. Práci opět odvedou démoni — <code>systemd-networkd</code> (adresy a trasy), <code>systemd-resolved</code> (DNS), <code>nftables.service</code> (NAT a firewall) a <code>systemd-sysctl</code> (trvalý forwarding). Klasický démon <code>networking</code> se dnes nepoužívá.</p>
+      <p class="lede">V kapitole 6 jste síť Školy X nastavili trvale a IPv4 funguje i po restartu. Dnes tutéž síť rozšíříte o <b>IPv6</b>: každé rozhraní bude mít <b>IPv4 i IPv6 adresu zároveň</b> (tzv. <i>dual-stack</i>) a obě rodiny musí fungovat. Práci opět odvedou démoni ze standardu Školy X — <code>networking</code> (adresy a trasy z <code>/etc/network/interfaces</code>), <code>nftables.service</code> (NAT a firewall) a <code>systemd-sysctl</code> (trvalý forwarding). DNS zůstává v obyčejném souboru <code>/etc/resolv.conf</code>.</p>
 
       <h3>Badatelské otázky</h3>
       <ul class="gq-list" id="gq-list"></ul>
@@ -426,7 +428,7 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
         <table class="src-table">
           <thead><tr><th>Typ</th><th>Rozsah</th><th>Kde se s ním dnes setkáte</th></tr></thead>
           <tbody>
-            <tr><td><b>Link-local</b></td><td><code>fe80::/10</code></td><td>vznikne samo na každém rozhraní (systemd-networkd: <code>LinkLocalAddressing=</code>, výchozí <code>ipv6</code>); stejný prefix je na všech rozhraních, proto se při pingu píše <code>%rozhraní</code>; mají ji i rozhraní do školní sítě</td></tr>
+            <tr><td><b>Link-local</b></td><td><code>fe80::/10</code></td><td>vytvoří ji jádro samo na každém nahozeném rozhraní; stejný prefix je na všech rozhraních, proto se při pingu píše <code>%rozhraní</code>; mají ji i rozhraní do školní sítě</td></tr>
             <tr><td><b>ULA (unique local)</b></td><td><code>fd00::/8</code> (z bloku <code>fc00::/7</code>)</td><td>naše intranetové adresy <code>fd12:3456:789a:1::/64</code> — obdoba <code>192.168.x.x</code></td></tr>
             <tr><td><b>Globální unicast</b></td><td><code>2000::/3</code></td><td>adresy „z Internetu“, např. <code>2001:4860:4860::8888</code> (veřejný DNS server Google); školní síť je nejspíš neposkytne</td></tr>
             <tr><td><b>Loopback</b></td><td><code>::1/128</code></td><td>obdoba <code>127.0.0.1</code></td></tr>
@@ -532,7 +534,7 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
       </figure>
 
       <div class="callout">
-        <p><b>Školní síť pravděpodobně IPv6 neposkytuje.</b> Server proto na straně NAT/školní sítě nezíská globální IPv6 adresu ani výchozí IPv6 trasu, jen link-local <code>fe80::</code>. Nevadí to: IPv6 uvnitř intranetu bude plně funkční a cesta ven je připravená (forwarding, firewall, <code>IPv6AcceptRA=yes</code>) — jakmile škola IPv6 nabídne, začne fungovat bez další změny. Do Internetu půjde dnes po IPv6 jen „pokus“, který skončí zprávou <i>Destination unreachable</i> od Serveru — a i to je důkaz, že paket prošel bránou.</p>
+        <p><b>Školní síť pravděpodobně IPv6 neposkytuje.</b> Server proto na straně NAT/školní sítě nezíská globální IPv6 adresu ani výchozí IPv6 trasu, jen link-local <code>fe80::</code>. Nevadí to: IPv6 uvnitř intranetu bude plně funkční a cesta ven je připravená (forwarding, firewall, příjem Router Advertisement s <code>accept_ra 2</code>) — jakmile škola IPv6 nabídne, začne fungovat bez další změny. Do Internetu půjde dnes po IPv6 jen „pokus“, který skončí zprávou <i>Destination unreachable</i> od Serveru — a i to je důkaz, že paket prošel bránou.</p>
       </div>
 
       <div class="callout">
@@ -540,25 +542,26 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
       </div>
 
       <div class="callout">
-        <p><b>Kterou rodinu adres systém zvolí?</b> Když má jméno současně záznam A (IPv4) i AAAA (IPv6), vybírá si klient rodinu podle pravidel výběru adres (RFC 6724). Stroj, který má z IPv6 jen ULA a link-local adresy, často sáhne raději po IPv4. Proto se při <b>ověřování konkrétní rodiny vždy vynucuje</b> přepínačem: <code>ping -4</code> / <code>ping -6</code>, <code>ip -4</code> / <code>ip -6</code>, <code>resolvectl query -4/-6</code>. Co vybere obyčejné <code>ping klient</code> na vašich strojích, zjistíte ve Fázi 3.</p>
+        <p><b>Kterou rodinu adres systém zvolí?</b> Když má jméno současně záznam A (IPv4) i AAAA (IPv6), vybírá si klient rodinu podle pravidel výběru adres (RFC 6724). Stroj, který má z IPv6 jen ULA a link-local adresy, často sáhne raději po IPv4. Proto se při <b>ověřování konkrétní rodiny vždy vynucuje</b> přepínačem: <code>ping -4</code> / <code>ping -6</code>, <code>ip -4</code> / <code>ip -6</code>, <code>getent ahostsv4</code> / <code>getent ahostsv6</code>. Co vybere obyčejné <code>ping klient</code> na vašich strojích, zjistíte ve Fázi 3.</p>
       </div>
 
       <div class="callout">
-        <p><b>Router a příjem Router Advertisement.</b> Zapnutý forwarding přepne jádro do „režimu routeru“ — a ten výchozí příjem RA vypíná. <code>systemd-networkd</code> zpracovává RA vlastním kódem (jádrovou implementaci nechává vypnutou) a při zapnutém forwardingu má <code>IPv6AcceptRA=</code> výchozí hodnotu <b>vypnuto</b>. Chce-li router získat IPv6 adresu a trasu od školní sítě, musí se na jeho vnějším rozhraní <code>IPv6AcceptRA=yes</code> zapsat <b>výslovně</b>.</p>
+        <p><b>Router a příjem Router Advertisement.</b> Zapnutý forwarding přepne jádro do „režimu routeru“ — a v něm jádro Router Advertisement ve výchozím stavu <b>nepřijímá</b>. Přijme je jen rozhraní s hodnotou <code>accept_ra</code> = <b>2</b> („přijímat i při zapnutém forwardingu“). V <code>/etc/network/interfaces</code> se to zapíše volbou <code>accept_ra 2</code> ve stanze <code>inet6</code>; u metody <code>auto</code> je 2 dokonce výchozí hodnota, ale pro čitelnost ji píšeme výslovně.</p>
       </div>
 
-      <h3>Klíče v .network souboru pro dual-stack</h3>
-      <p class="lede" style="margin-bottom:.9rem;">Celý IPv4 i IPv6 popis jednoho rozhraní se vejde do jednoho souboru — klíče <code>Address=</code> a <code>Gateway=</code> lze opakovat a rodinu adresy pozná démon podle jejího zápisu.</p>
+      <h3>Stanzy v /etc/network/interfaces pro dual-stack</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Pro jedno rozhraní můžete napsat víc stanz <code>iface</code> — démon networking při nahození rozhraní použije všechny. Typicky jednu pro IPv4 (<code>inet</code>) a jednu pro IPv6 (<code>inet6</code>), pod společným řádkem <code>auto</code>.</p>
       <div style="overflow-x:auto;">
         <table class="src-table">
-          <thead><tr><th>Klíč</th><th>Co dělá</th><th>Kde ho dnes použijete</th></tr></thead>
+          <thead><tr><th>Zápis</th><th>Co dělá</th><th>Kde ho dnes použijete</th></tr></thead>
           <tbody>
-            <tr><td><b><code>Address=</code></b> <span style="color:var(--ink-faint)">[Network]</span></td><td>statická adresa IPv4 <b>nebo</b> IPv6 s délkou prefixu; klíč lze opakovat</td><td>Server i Klient</td></tr>
-            <tr><td><b><code>Gateway=</code></b> <span style="color:var(--ink-faint)">[Network]</span></td><td>výchozí brána, IPv4 i IPv6; klíč lze opakovat</td><td>Klient</td></tr>
-            <tr><td><b><code>DHCP=ipv4</code></b></td><td>DHCP klient jen pro IPv4 (<code>yes</code> = IPv4 i IPv6)</td><td>Server, rozhraní do školní sítě</td></tr>
-            <tr><td><b><code>IPv6AcceptRA=</code></b></td><td>příjem Router Advertisement; při zapnutém forwardingu výchozí vypnuto</td><td>Server (školní síť) · Klient (bonus)</td></tr>
-            <tr><td><b><code>IPv6SendRA=</code></b> + <code>[IPv6Prefix]</code> <code>Prefix=</code></td><td>router vysílá RA s prefixem, klienti si podle něj složí adresu (SLAAC)</td><td>Server (bonus, Fáze 5)</td></tr>
-            <tr><td><b><code>LinkLocalAddressing=</code></b></td><td>automatická link-local adresa; výchozí <code>ipv6</code></td><td>nic nenastavujete — jen si všimnete <code>fe80::</code></td></tr>
+            <tr><td><b><code>iface X inet static</code></b> + <b><code>iface X inet6 static</code></b></td><td>dvě stanzy pro stejné rozhraní — IPv4 i IPv6 adresa se nahodí spolu</td><td>Server (intranet) · Klient</td></tr>
+            <tr><td><b><code>address</code></b> <span style="color:var(--ink-faint)">ve stanze inet6</span></td><td>statická IPv6 adresa s délkou prefixu, např. <code>fd12:3456:789a:1::1/64</code></td><td>Server i Klient</td></tr>
+            <tr><td><b><code>gateway</code></b> <span style="color:var(--ink-faint)">ve stanze inet6</span></td><td>výchozí IPv6 brána</td><td>Klient</td></tr>
+            <tr><td><b><code>iface X inet6 auto</code></b></td><td>SLAAC — adresu a trasu si rozhraní složí z Router Advertisement</td><td>Server (školní síť) · Klient (bonus)</td></tr>
+            <tr><td><b><code>accept_ra 2</code></b></td><td>příjem RA: 0 = vypnuto, 1 = zapnuto, 2 = zapnuto i při forwardingu</td><td>Server (školní síť)</td></tr>
+            <tr><td><b>radvd</b> (<code>/etc/radvd.conf</code>)</td><td>samostatný démon, který RA s prefixem <b>vysílá</b> — networking sám RA vysílat neumí</td><td>Server (bonus, Fáze 5)</td></tr>
+            <tr><td><b>link-local <code>fe80::</code></b></td><td>vznikne automaticky na každém rozhraní</td><td>nic nenastavujete — jen si všimnete <code>fe80::</code></td></tr>
           </tbody>
         </table>
       </div>
@@ -622,8 +625,8 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
             <tr><td><b>ping -4</b> · <b>ping -6</b></td><td>Test spojení jen po IPv4 / jen po IPv6</td><td>u link-local adresy nutné <code>fe80::…%rozhraní</code></td></tr>
             <tr><td><b>sysctl net.ipv6.conf.all.forwarding</b></td><td>Vypíše IPv6 forwarding (0/1)</td><td>trvale v <code>/etc/sysctl.d/*.conf</code></td></tr>
             <tr><td><b>/etc/nftables.conf</b></td><td>Trvalý ruleset (tabulky <code>ip nat</code> a <code>inet filter</code>)</td><td>kontrola <code>nft -c -f</code>, výpis <code>nft list ruleset</code></td></tr>
-            <tr><td><b>networkctl</b> (<code>status</code>, <code>reload</code>)</td><td>Stav rozhraní · znovunačtení .network souborů</td><td><code>reload</code> překonfiguruje rozhraní upravených souborů, restart démona netřeba</td></tr>
-            <tr><td><b>resolvectl query -4 / -6 JMÉNO</b></td><td>DNS dotaz jen na A / jen na AAAA záznam</td><td>dotaz odchází na DNS server po IPv4, i když se ptáte na IPv6 adresu</td></tr>
+            <tr><td><b>systemctl restart networking</b></td><td>Znovu načte <code>/etc/network/interfaces</code> a nahodí rozhraní</td><td>při potížích (stará adresa zůstala na kartě) pomůže restart stroje</td></tr>
+            <tr><td><b>getent ahostsv4 / ahostsv6 JMÉNO</b></td><td>Překlad jména jen na IPv4 / jen na IPv6 adresy</td><td>dotaz odchází na DNS server po IPv4, i když se ptáte na IPv6 adresu</td></tr>
           </tbody>
         </table>
       </div>
@@ -641,7 +644,7 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
     <section id="reseni">
       <span class="eyebrow">Act <span class="phase-en">· Jednání</span></span>
       <h2>Návrh a realizace řešení</h2>
-      <p class="lede">Pět fází na 4 vyučovací hodiny: <b>1</b> IPv4 základ ze zadání kapitoly 6 přes systemd-networkd → <b>2</b> Server: IPv6, forwarding a firewall → <b>3</b> Klient: IPv6, jména a cesta ven → <b>4</b> restart a ověření dual-stack → <b>5</b> bonus SLAAC. Fáze 1–4 jsou povinné, fáze 5 je bonus pro týmy, které skončí dřív. Pracujte na <b>Serveru i Klientovi</b> ze stejné sítě jako v kapitole 6. Názvy rozhraní si ověřte příkazem <code>ip link show</code> — v ukázkách je <code>enp0s3</code> (NAT/školní síť) a <code>enp0s8</code> (intranet) na Serveru a <code>enp0s3</code> (intranet) na Klientovi jen jako příklad.</p>
+      <p class="lede">Pět fází na 4 vyučovací hodiny: <b>1</b> IPv4 základ ze zadání kapitoly 6 přes networking → <b>2</b> Server: IPv6, forwarding a firewall → <b>3</b> Klient: IPv6, jména a cesta ven → <b>4</b> restart a ověření dual-stack → <b>5</b> bonus SLAAC. Fáze 1–4 jsou povinné, fáze 5 je bonus pro týmy, které skončí dřív. Pracujte na <b>Serveru i Klientovi</b> ze stejné sítě jako v kapitole 6. Názvy rozhraní si ověřte příkazem <code>ip link show</code> — v ukázkách je <code>enp0s3</code> (NAT/školní síť) a <code>enp0s8</code> (intranet) na Serveru a <code>enp0s3</code> (intranet) na Klientovi jen jako příklad.</p>
       <div id="act-phases"></div>
       <div class="progress-row">
         <div class="progress-track"><span id="act-bar"></span></div>
@@ -678,7 +681,7 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
             <li><b>Začínající</b> — po restartu nefunguje IPv4 ani IPv6, nebo IPv6 rozbije původní IPv4 konfiguraci.</li>
             <li><b>Rozvíjející se</b> — funguje jen jedna rodina, nebo se IPv6 po restartu ztratí (chybí trvalý zápis).</li>
             <li><b>Očekávaná úroveň</b> — Server i Klient mají IPv4 i IPv6, ping v obou rodinách funguje v obou směrech i po restartu, IPv6 forwarding a firewall jsou trvale nastavené.</li>
-            <li><b>Nad rámec</b> — navíc funguje SLAAC (Fáze 5) a tým umí vysvětlit každý řádek konfigurace včetně důvodu <code>IPv6AcceptRA=yes</code> na Serveru.</li>
+            <li><b>Nad rámec</b> — navíc funguje SLAAC (Fáze 5) a tým umí vysvětlit každý řádek konfigurace včetně důvodu volby <code>accept_ra 2</code> na Serveru.</li>
           </ul>
         </div>
         <div class="rubric-card">
@@ -693,10 +696,10 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
         <div class="rubric-card">
           <div class="rubric-card-head"><h4>Samostatnost a zapojení</h4><span class="weight-badge">15 %</span></div>
           <ul class="level-list">
-            <li><b>Začínající</b> — závislý na pomoci u každé úpravy .network souboru.</li>
+            <li><b>Začínající</b> — závislý na pomoci u každé úpravy <code>/etc/network/interfaces</code>.</li>
             <li><b>Rozvíjející se</b> — poradí si se Serverem, u Klienta nebo u nftables potřebuje pomoc.</li>
             <li><b>Očekávaná úroveň</b> — pracuje samostatně, chyby (překlep v adrese, špatné rozhraní, chybějící <code>%rozhraní</code>) si dohledá v manuálových stránkách.</li>
-            <li><b>Nad rámec</b> — patří mezi první tři funkční týmy a pomáhá spolužákům s diagnostikou (<code>networkctl status</code>, <code>ip -6 route get</code>).</li>
+            <li><b>Nad rámec</b> — patří mezi první tři funkční týmy a pomáhá spolužákům s diagnostikou (<code>ip -6 addr</code>, <code>ip -6 route get</code>).</li>
           </ul>
         </div>
       </div>
@@ -706,8 +709,8 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
       <ul class="checklist" id="eval-checklist">
         <li><input type="checkbox" id="ev-1"><label for="ev-1">Umím vysvětlit rozdíl mezi IPv4 a IPv6 adresou (délka, zápis, /64) a umím IPv6 adresu správně zkrátit.</label></li>
         <li><input type="checkbox" id="ev-2"><label for="ev-2">Umím rozlišit link-local (fe80::), ULA (fd…) a globální IPv6 adresu a říct, kterou kde používáme.</label></li>
-        <li><input type="checkbox" id="ev-3"><label for="ev-3">Umím do jednoho .network souboru zapsat IPv4 i IPv6 adresu a bránu (opakované Address= a Gateway=).</label></li>
-        <li><input type="checkbox" id="ev-4"><label for="ev-4">Umím trvale zapnout IPv6 forwarding přes /etc/sysctl.d/ a vím, proč je na routeru nutné IPv6AcceptRA=yes.</label></li>
+        <li><input type="checkbox" id="ev-3"><label for="ev-3">Umím v /etc/network/interfaces zapsat pro jedno rozhraní stanzu inet i inet6 (adresa a brána pro IPv4 i IPv6).</label></li>
+        <li><input type="checkbox" id="ev-4"><label for="ev-4">Umím trvale zapnout IPv6 forwarding přes /etc/sysctl.d/ a vím, proč je na routeru nutná volba accept_ra 2.</label></li>
         <li><input type="checkbox" id="ev-5"><label for="ev-5">Umím vysvětlit, proč IPv6 nepotřebuje NAT, a zapsat firewall pro směrovaný provoz (tabulka inet, řetěz forward).</label></li>
         <li><input type="checkbox" id="ev-6"><label for="ev-6">Umím ověřit IPv6 příkazy ip -6 addr, ip -6 route, ip -6 neigh a ping -6 a vynutit rodinu přepínači -4/-6.</label></li>
         <li><input type="checkbox" id="ev-7"><label for="ev-7">Umím vysvětlit, čím se statická adresa liší od SLAAC (Router Advertisement) a kdy použít kterou.</label></li>
@@ -725,7 +728,7 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
       <h2>Reflexe a sdílení</h2>
       <p class="lede">Zapište si stručné odpovědi — jsou součástí vašeho portfolia a podkladem pro hodnocení.</p>
       <div class="reflect-grid" id="reflect-grid"></div>
-      <div class="share-note">📎 Screenshoty obsahu .network souborů, /etc/sysctl.d/, /etc/nftables.conf a výstupů ip -6 addr, ip -6 route, networkctl status, nft list ruleset a pingů (-4 i -6) po restartu ukládejte do sdílené složky týmu.</div>
+      <div class="share-note">📎 Screenshoty obsahu /etc/network/interfaces, /etc/sysctl.d/, /etc/nftables.conf a výstupů ip -6 addr, ip -6 route, nft list ruleset a pingů (-4 i -6) po restartu ukládejte do sdílené složky týmu.</div>
     </section>
 
     <!-- SOURCES -->
@@ -771,15 +774,15 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
 
   var TOPIC = {
     num: "7",
-    title: "Konfigurace síťových rozhraní démonem systemd — IPv6",
+    title: "Konfigurace síťových rozhraní — IPv6 (dual-stack)",
     hours: "4 h",
     ctLabel: "Edu-Linux · Serverové služby · Master Challenge Škola X"
   };
 
   var ENGAGE = {
-    bigIdea: "IPv6 se v Linuxu nenastavuje <b>místo</b> IPv4, ale <b>vedle</b> něj (<b>dual-stack</b>): totéž rozhraní má IPv4 i IPv6 adresu, jeden démon (<b>systemd-networkd</b>) je popíše v jednom <code>.network</code> souboru a router k tomu potřebuje <b>forwarding a firewall</b> — ale ne NAT.",
+    bigIdea: "IPv6 se v Linuxu nenastavuje <b>místo</b> IPv4, ale <b>vedle</b> něj (<b>dual-stack</b>): totéž rozhraní má IPv4 i IPv6 adresu, démon <b>networking</b> je nahodí ze dvou stanz stejného rozhraní v <code>/etc/network/interfaces</code> a router k tomu potřebuje <b>forwarding a firewall</b> — ale ne NAT.",
     eq: "Jak rozšířit trvale funkční síť z kapitoly 6 o IPv6 tak, aby po restartu fungovaly IPv4 i IPv6 zároveň — a proč Server směruje IPv6 bez NAT?",
-    challenge: "Zopakujte síť Školy X z kapitoly 6 přes <b>systemd-networkd</b> (<b>Server</b> = router s NAT mezi školní sítí a intranetem <code>192.168.1.0/24</code>, <b>Klient</b> se statickou adresou, test <b>www.seznam.cz</b>) a <b>přidejte IPv6</b>: soukromý prefix ULA <code>fd12:3456:789a:1::/64</code> v intranetu, statické IPv6 adresy Serveru i Klienta, IPv6 forwarding a firewall na Serveru. Po restartu musí fungovat <code>ping</code> Server↔Klient po IPv4 <b>i</b> po IPv6 a Klient musí dosáhnout na www.seznam.cz po IPv4. Školní síť IPv6 pravděpodobně neposkytuje — ven tedy půjde jen IPv4, ale IPv6 cesta na Serveru bude připravená. <b>Bonus:</b> Klient si IPv6 adresu vytvoří sám přes Router Advertisement (SLAAC)."
+    challenge: "Zopakujte síť Školy X z kapitoly 6 přes démona <b>networking</b> (<b>Server</b> = router s NAT mezi školní sítí a intranetem <code>192.168.1.0/24</code>, <b>Klient</b> se statickou adresou, test <b>www.seznam.cz</b>) a <b>přidejte IPv6</b>: soukromý prefix ULA <code>fd12:3456:789a:1::/64</code> v intranetu, statické IPv6 adresy Serveru i Klienta, IPv6 forwarding a firewall na Serveru. Po restartu musí fungovat <code>ping</code> Server↔Klient po IPv4 <b>i</b> po IPv6 a Klient musí dosáhnout na www.seznam.cz po IPv4. Školní síť IPv6 pravděpodobně neposkytuje — ven tedy půjde jen IPv4, ale IPv6 cesta na Serveru bude připravená. <b>Bonus:</b> Klient si IPv6 adresu vytvoří sám přes Router Advertisement (SLAAC), které bude Server vysílat démonem <b>radvd</b>."
   };
 
   var INVESTIGATE = {
@@ -792,27 +795,27 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
     ],
     resources: [
       {
-        title: "systemd.network(5) — dual-stack v jednom souboru",
+        title: "interfaces(5) — IPv6 stanzy démona networking",
         tag: "official",
         items: [
-          "<code>Address=</code> a <code>Gateway=</code> přijímají IPv4 i IPv6 a lze je opakovat. <code>IPv6AcceptRA=</code> je při zapnutém IP forwardingu výchozí vypnuté; nastavení <code>yes</code> v systemd odpovídá hodnotě 2 jádrového <code>accept_ra</code>. <code>IPv6SendRA=</code> spolu se sekcí <code>[IPv6Prefix]</code> (<code>Prefix=</code>) vysílá Router Advertisement.",
-          "<a href='https://manpages.debian.org/trixie/systemd/systemd.network.5.en.html' target='_blank' rel='noopener'>manpages.debian.org/trixie/…/systemd.network.5.en.html</a>"
+          "Pro jedno rozhraní lze napsat víc stanz <code>iface</code> — použijí se všechny, „to se hodí k nastavení IPv4 i IPv6 adres na stejném rozhraní“. Metoda <code>inet6 static</code>: <code>address</code> s délkou prefixu (povinná), <code>gateway</code>, <code>accept_ra</code> (0 = vypnuto, 1 = zapnuto, 2 = zapnuto i s forwardingem). Metoda <code>inet6 auto</code> (SLAAC): <code>accept_ra</code> s výchozí hodnotou 2.",
+          "<a href='https://manpages.debian.org/trixie/ifupdown/interfaces.5.en.html' target='_blank' rel='noopener'>manpages.debian.org/trixie/…/interfaces.5.en.html</a>"
         ]
       },
       {
-        title: "networkctl(1) — reload a status",
+        title: "radvd.conf(5) a radvd(8) — vysílání Router Advertisement",
         tag: "official",
         items: [
-          "<code>networkctl reload</code> znovu načte <code>.network</code> soubory a překonfiguruje rozhraní, kterých se změna týká; <code>networkctl status</code> ukáže adresy, brány a DNS.",
-          "<a href='https://manpages.debian.org/trixie/systemd/networkctl.1.en.html' target='_blank' rel='noopener'>manpages.debian.org/trixie/…/networkctl.1.en.html</a>"
+          "Blok <code>interface NAME { … };</code> s <code>AdvSendAdvert on;</code> (výchozí off) a blokem <code>prefix …/64 { AdvOnLink on; AdvAutonomous on; };</code> (obě výchozí on). Výchozí <code>MaxRtrAdvInterval</code> je 600 s a životnost routeru <code>AdvDefaultLifetime</code> = 3 × MaxRtrAdvInterval, tedy 1800 s. Konfigurace je v <code>/etc/radvd.conf</code>.",
+          "<a href='https://manpages.debian.org/trixie/radvd/radvd.conf.5.en.html' target='_blank' rel='noopener'>…/radvd.conf.5.en.html</a> · <a href='https://manpages.debian.org/trixie/radvd/radvd.8.en.html' target='_blank' rel='noopener'>…/radvd.8.en.html</a>"
         ]
       },
       {
-        title: "resolved.conf(5) a resolvectl(1) — DNS pro dual-stack",
+        title: "getent(1) a resolv.conf(5) — překlad jmen pro dual-stack",
         tag: "official",
         items: [
-          "Klíč <code>DNS=</code> v <code>resolved.conf</code> přijímá IPv4 i IPv6 adresy serverů. <code>resolvectl query -4</code> / <code>-6</code> omezí dotaz jen na A / jen na AAAA záznamy.",
-          "<a href='https://manpages.debian.org/trixie/systemd-resolved/resolved.conf.5.en.html' target='_blank' rel='noopener'>…/resolved.conf.5.en.html</a> · <a href='https://manpages.debian.org/trixie/systemd-resolved/resolvectl.1.en.html' target='_blank' rel='noopener'>…/resolvectl.1.en.html</a>"
+          "<code>getent ahostsv4</code> / <code>ahostsv6</code> přeloží jméno jen na IPv4 / jen na IPv6 adresy (ahostsv6 volá getaddrinfo s rodinou AF_INET6 a příznakem AI_V4MAPPED). Servery DNS zůstávají v obyčejném <code>/etc/resolv.conf</code> (<code>nameserver 8.8.8.8</code>).",
+          "<a href='https://man7.org/linux/man-pages/man1/getent.1.html' target='_blank' rel='noopener'>man7.org/…/getent.1.html</a> · <a href='https://man7.org/linux/man-pages/man5/resolv.conf.5.html' target='_blank' rel='noopener'>man7.org/…/resolv.conf.5.html</a>"
         ]
       },
       {
@@ -883,15 +886,15 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
     },
     {
       q: "Proč Server v naší dual-stack síti nepoužívá NAT pro IPv6 a čím ho nahrazuje?",
-      opts: ["NAT pro IPv6 v Linuxu vůbec neexistuje, proto se místo něj používá DHCPv6", "NAT není potřeba, protože IPv6 adres je dost; klienty chrání stavový firewall v řetězu forward", "NAT pro IPv6 zajišťuje systemd-resolved", "Server IPv6 vůbec nesměruje, takže ochranu nepotřebuje"],
+      opts: ["NAT pro IPv6 v Linuxu vůbec neexistuje, proto se místo něj používá DHCPv6", "NAT není potřeba, protože IPv6 adres je dost; klienty chrání stavový firewall v řetězu forward", "NAT pro IPv6 zajišťuje démon radvd", "Server IPv6 vůbec nesměruje, takže ochranu nepotřebuje"],
       correct: 1,
       explain: "IPv6 adresy jsou dostatečně dlouhé na to, aby se daly směrovat bez překladu. Ochranu, kterou v IPv4 nepřímo poskytoval NAT, ale musí převzít firewall: v tabulce <code>inet filter</code> řetěz <code>forward</code> s politikou <code>drop</code>, který propouští jen odpovědi (<code>established,related</code>) a provoz vzniklý v intranetu. (Překlad pro IPv6 lze v Linuxu postavit, ale v běžné praxi se nepoužívá.)"
     },
     {
-      q: "Server má zapnutý IPv6 forwarding a chce získat IPv6 adresu od školní sítě přes Router Advertisement. Co musí být v <code>20-nat.network</code>?",
-      opts: ["<code>IPv6AcceptRA=yes</code> — při zapnutém forwardingu je příjem RA ve výchozím stavu vypnutý", "Nic — RA se přijímá vždy", "<code>IPv6SendRA=yes</code>", "<code>DHCP=no</code>"],
+      q: "Server má zapnutý IPv6 forwarding a chce získat IPv6 adresu od školní sítě přes Router Advertisement. Co musí platit pro jeho rozhraní do školní sítě?",
+      opts: ["<code>accept_ra 2</code> — přijímat RA i při zapnutém forwardingu", "Nic — RA se přijímá vždy", "Musí na něm běžet radvd", "<code>accept_ra 0</code>"],
       correct: 0,
-      explain: "systemd-networkd má <code>IPv6AcceptRA=</code> při zapnutém IP forwardingu ve výchozím stavu vypnuto (router se na cizí RA nespoléhá). Chceme-li adresu a trasu od školní sítě, musíme příjem zapnout výslovně. <code>IPv6SendRA=</code> naopak RA <b>vysílá</b> — to dělá Server směrem do intranetu (bonus)."
+      explain: "Se zapnutým forwardingem se jádro chová jako router a RA ve výchozím stavu nepřijímá. Hodnota 2 to přebije: „přijímat i při forwardingu“. V <code>/etc/network/interfaces</code> je to volba <code>accept_ra 2</code> ve stanze <code>inet6</code> (u metody <code>auto</code> výchozí). radvd naopak RA <b>vysílá</b> — to dělá Server směrem do intranetu (bonus)."
     },
     {
       q: "Proč se při ověřování používá <code>ping -4</code> a <code>ping -6</code>, a ne jen <code>ping klient</code>?",
@@ -907,7 +910,7 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
     },
     {
       q: "Kdo při SLAAC vytvoří spodních 64 bitů IPv6 adresy Klienta?",
-      opts: ["Server v Router Advertisement", "DHCPv6 server", "Klient sám — odvodí je z identifikátoru svého rozhraní (např. EUI-64) a ověří pomocí DAD", "Správce ručně v .network souboru"],
+      opts: ["Server v Router Advertisement", "DHCPv6 server", "Klient sám — odvodí je z identifikátoru svého rozhraní (např. EUI-64) a ověří pomocí DAD", "Správce ručně v /etc/network/interfaces"],
       correct: 2,
       explain: "Router Advertisement nese jen prefix (a další parametry). Klient si adresu složí sám: k prefixu připojí 64bitový identifikátor rozhraní odvozený z jeho MAC adresy (EUI-64), případně jiným algoritmem, a před použitím ověří, že ji na lince nemá nikdo jiný (DAD)."
     }
@@ -917,41 +920,36 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
   // Vloží se do pole "extra" dané fáze — renderAct je zabalí do rozklikávacího "Zobrazit řešení".
   var ACT = [
     {
-      num: 1, en: "IPv4 základ (zadání kap. 6)", title: "Fáze 1 — IPv4 základ přes systemd-networkd (zadání z kapitoly 6)",
-      body: "<p>⏱ orientačně 30 min. Stejné zadání jako v kapitole 6 (Fáze B): Server = router s NAT mezi školní sítí a intranetem <code>192.168.1.0/24</code>, Klient se statickou adresou — vše přes <code>systemd-networkd</code> a <code>systemd-resolved</code>. Pokud vaše stroje po kapitole 6 tak stále běží, stav jen ověřte a doplňte, co chybí; jinak konfiguraci zopakujte. Tohle je <b>základ, na který IPv6 postavíme</b>.</p>",
+      num: 1, en: "IPv4 základ (zadání kap. 6)", title: "Fáze 1 — IPv4 základ přes networking (zadání z kapitoly 6)",
+      body: "<p>⏱ orientačně 30 min. Stejný stav jako po povinné části kapitoly 6: Server = router s NAT mezi školní sítí a intranetem <code>192.168.1.0/24</code>, Klient se statickou adresou — vše přes démona <code>networking</code> a <code>/etc/network/interfaces</code>, DNS v obyčejném <code>/etc/resolv.conf</code>. Pokud vaše stroje po kapitole 6 tak běží, stav jen ověřte; jinak konfiguraci zopakujte. Kdo v kapitole 6 dělal volitelnou část se systemd, ověří, že se vrátil k networking. Tohle je <b>základ, na který IPv6 postavíme</b>.</p>",
       checklist: [
-        "Na Serveru i Klientovi ověřeno, že <code>systemd-networkd</code> a <code>systemd-resolved</code> jsou povolené a běží a že <code>networking</code> je zakázaný (<code>systemctl is-enabled</code>, <code>systemctl is-active</code>)",
-        "Server: v <code>/etc/systemd/network/10-intranet.network</code> je statická IPv4 adresa <code>192.168.1.1/24</code> intranetového rozhraní (zatím jen IPv4)",
-        "Server: v <code>/etc/systemd/network/20-nat.network</code> je DHCP na rozhraní do NAT/školní sítě (<code>DHCP=yes</code>, stejně jako v kapitole 6)",
+        "Na Serveru i Klientovi ověřeno, že démon <code>networking</code> je povolený a běží a že <code>systemd-networkd</code> ani <code>systemd-resolved</code> neběží (<code>systemctl is-enabled</code>, <code>systemctl is-active</code>)",
+        "Server: v <code>/etc/network/interfaces</code> má intranetové rozhraní statickou IPv4 adresu <code>192.168.1.1/24</code> (zatím jen stanza <code>inet</code>)",
+        "Server: v <code>/etc/network/interfaces</code> má rozhraní do NAT/školní sítě metodu <code>dhcp</code> (stejně jako v kapitole 6)",
         "Server: v <code>/etc/sysctl.d/99-ip-forward.conf</code> je trvalý IPv4 forwarding (<code>net.ipv4.ip_forward=1</code>)",
         "Server: v <code>/etc/nftables.conf</code> je trvalé NAT/masquerade pro rozhraní do školní sítě a démon <code>nftables</code> je povolený (<code>systemctl enable --now nftables</code>)",
-        "Klient: v <code>/etc/systemd/network/10-intranet.network</code> je statická adresa <code>192.168.1.2/24</code> a brána <code>192.168.1.1</code>; DNS <code>8.8.8.8</code> je v <code>/etc/systemd/resolved.conf</code> a <code>/etc/resolv.conf</code> je symlink na stub resolver",
+        "Klient: v <code>/etc/network/interfaces</code> je statická adresa <code>192.168.1.2/24</code> a <code>gateway 192.168.1.1</code>; v <code>/etc/resolv.conf</code> (obyčejný soubor, ne odkaz) je <code>nameserver 8.8.8.8</code>",
         "Otestováno po IPv4: <code>ping -4</code> Server↔Klient (podle IP adresy) a <code>ping -4 www.seznam.cz</code> z Klienta",
         "Na obou strojích prohlédnuto <code>ip -6 addr</code> — zapsáno, jaké IPv6 adresy rozhraní mají už teď (jen link-local <code>fe80::…</code>) a proč tam jsou, přestože jste IPv6 nic nenastavovali"
       ],
       extra: cmd(`
-# stav démonů: networking zakázaný, networkd + resolved povolené a běžící
-systemctl is-enabled networking systemd-networkd systemd-resolved
-systemctl is-active systemd-networkd systemd-resolved nftables
-networkctl status
-resolvectl status
+# stav démonů: networking povolený a běžící, systemd síťové démony ne
+systemctl is-enabled networking
+systemctl is-active networking systemd-networkd systemd-resolved nftables
+| active
+| inactive
+| inactive
+| active
 
 # --- SERVER ---
-# intranetové rozhraní — zatím jen IPv4 (příklad názvu enp0s8)
-sudo nano /etc/systemd/network/10-intranet.network
-| [Match]
-| Name=enp0s8
+# /etc/network/interfaces — zatím jen IPv4 (příklad názvů enp0s8 = intranet, enp0s3 = NAT/školní síť)
+sudo nano /etc/network/interfaces
+| auto enp0s8
+| iface enp0s8 inet static
+|     address 192.168.1.1/24
 |
-| [Network]
-| Address=192.168.1.1/24
-
-# rozhraní do NAT/školní sítě (příklad názvu enp0s3)
-sudo nano /etc/systemd/network/20-nat.network
-| [Match]
-| Name=enp0s3
-|
-| [Network]
-| DHCP=yes
+| auto enp0s3
+| iface enp0s3 inet dhcp
 
 # trvalý IPv4 forwarding
 sudo nano /etc/sysctl.d/99-ip-forward.conf
@@ -972,26 +970,22 @@ sudo nano /etc/nftables.conf
 sudo sysctl --system
 sudo nft -c -f /etc/nftables.conf
 sudo systemctl enable --now nftables
-sudo networkctl reload
+sudo systemctl restart networking
 
 # --- KLIENT ---
 # intranetové rozhraní Klienta (příklad názvu enp0s3)
-sudo nano /etc/systemd/network/10-intranet.network
-| [Match]
-| Name=enp0s3
-|
-| [Network]
-| Address=192.168.1.2/24
-| Gateway=192.168.1.1
+sudo nano /etc/network/interfaces
+| auto enp0s3
+| iface enp0s3 inet static
+|     address 192.168.1.2/24
+|     gateway 192.168.1.1
 
-# ruční DNS server
-sudo nano /etc/systemd/resolved.conf
-| [Resolve]
-| DNS=8.8.8.8
+# DNS — obyčejný soubor
+ls -l /etc/resolv.conf
+cat /etc/resolv.conf
+| nameserver 8.8.8.8
 
-sudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf
-sudo systemctl restart systemd-resolved
-sudo networkctl reload
+sudo systemctl restart networking
 
 # --- test ---
 # z Klienta:
@@ -1007,12 +1001,12 @@ ip -6 addr
       checklist: [
         "Na Serveru ověřeno (<code>ip -6 addr</code>), že obě rozhraní mají link-local adresu <code>fe80::…</code>, a zapsáno, zda rozhraní do školní sítě dostalo i globální IPv6 adresu (očekává se, že ne)",
         "Zvolen intranetový prefix <code>fd12:3456:789a:1::/64</code> a vlastními slovy vysvětleno, co je ULA a proč se pro intranet hodí místo globální adresy",
-        "V <code>10-intranet.network</code> přibyla druhá adresa <code>Address=fd12:3456:789a:1::1/64</code> — IPv4 adresa <code>192.168.1.1/24</code> zůstává ve stejném souboru",
-        "V <code>20-nat.network</code> je <code>DHCP=ipv4</code> (DHCP jen pro IPv4) a <code>IPv6AcceptRA=yes</code> — vysvětleno, proč se příjem RA musí zapnout výslovně, když je zapnutý forwarding",
+        "V <code>/etc/network/interfaces</code> přibyla k intranetovému rozhraní druhá stanza <code>iface … inet6 static</code> s <code>address fd12:3456:789a:1::1/64</code> — IPv4 stanza zůstává beze změny",
+        "K rozhraní do školní sítě přibyla stanza <code>iface … inet6 auto</code> s volbou <code>accept_ra 2</code> — vysvětleno, proč se příjem RA musí povolit i při zapnutém forwardingu",
         "V <code>/etc/sysctl.d/99-ip-forward.conf</code> přibyl řádek <code>net.ipv6.conf.all.forwarding=1</code> (IPv4 řádek zůstává) a hodnoty načteny příkazem <code>sysctl --system</code>",
         "V <code>/etc/nftables.conf</code> přibyla tabulka <code>inet filter</code> s řetězem <code>forward</code> (politika <code>drop</code>, <code>ct state established,related accept</code>, povolení provozu z intranetového rozhraní); tabulka <code>ip nat</code> zůstala beze změny",
         "Syntaxe ověřena příkazem <code>nft -c -f /etc/nftables.conf</code>, ruleset načten a zkontrolován (<code>nft list ruleset</code> obsahuje <code>table ip nat</code> i <code>table inet filter</code>)",
-        "Změny .network souborů načteny příkazem <code>networkctl reload</code>; ověřena IPv6 adresa a trasa intranetu (<code>ip -6 addr show dev …</code>, <code>ip -6 route</code>) a hodnota <code>sysctl net.ipv6.conf.all.forwarding</code>",
+        "Změny načteny příkazem <code>systemctl restart networking</code>; ověřena IPv6 adresa a trasa intranetu (<code>ip -6 addr show dev …</code>, <code>ip -6 route</code>) a hodnota <code>sysctl net.ipv6.conf.all.forwarding</code>",
         "Regresní test IPv4: ze Serveru stále funguje <code>ping -4 www.seznam.cz</code> a intranetové rozhraní má beze změny adresu <code>192.168.1.1/24</code>"
       ],
       extra: cmd(`
@@ -1020,25 +1014,20 @@ ip -6 addr
 ip -6 addr show
 ip -6 route show
 
-# 2) intranet — IPv4 zůstává, přibývá ULA adresa (víc Address= v jednom souboru)
-sudo nano /etc/systemd/network/10-intranet.network
-| [Match]
-| Name=enp0s8
+# 2) /etc/network/interfaces — ke stávajícím IPv4 stanzám přibývají IPv6 stanzy
+sudo nano /etc/network/interfaces
+| auto enp0s8
+| iface enp0s8 inet static
+|     address 192.168.1.1/24
+| iface enp0s8 inet6 static
+|     address fd12:3456:789a:1::1/64
 |
-| [Network]
-| Address=192.168.1.1/24
-| Address=fd12:3456:789a:1::1/64
+| auto enp0s3
+| iface enp0s3 inet dhcp
+| iface enp0s3 inet6 auto
+|     accept_ra 2
 
-# 3) NAT/školní síť — jen DHCPv4; příjem RA zapnout VÝSLOVNĚ (forwarding jej jinak vypíná)
-sudo nano /etc/systemd/network/20-nat.network
-| [Match]
-| Name=enp0s3
-|
-| [Network]
-| DHCP=ipv4
-| IPv6AcceptRA=yes
-
-# 4) trvalý IPv6 forwarding vedle IPv4
+# 3) trvalý IPv6 forwarding vedle IPv4
 sudo nano /etc/sysctl.d/99-ip-forward.conf
 | net.ipv4.ip_forward=1
 | net.ipv6.conf.all.forwarding=1
@@ -1046,7 +1035,7 @@ sudo nano /etc/sysctl.d/99-ip-forward.conf
 sudo sysctl --system
 sysctl net.ipv4.ip_forward net.ipv6.conf.all.forwarding
 
-# 5) firewall pro směrované pakety (IPv4 i IPv6) vedle stávající tabulky ip nat
+# 4) firewall pro směrované pakety (IPv4 i IPv6) vedle stávající tabulky ip nat
 sudo nano /etc/nftables.conf
 | #!/usr/sbin/nft -f
 | flush ruleset
@@ -1070,9 +1059,8 @@ sudo nft -c -f /etc/nftables.conf
 sudo nft -f /etc/nftables.conf
 sudo nft list ruleset
 
-# 6) načíst změny .network souborů a ověřit
-sudo networkctl reload
-networkctl status enp0s8
+# 5) načíst změny /etc/network/interfaces a ověřit
+sudo systemctl restart networking
 ip -6 addr show dev enp0s8
 ip -6 route show
 
@@ -1084,30 +1072,29 @@ ping -4 -c 3 www.seznam.cz
       num: 3, en: "Klient: IPv6, jména, cesta ven", title: "Fáze 3 — Klient: IPv6 adresa, brána, jména a cesta ven",
       body: "<p>⏱ orientačně 35 min. Klient dostane IPv6 adresu a bránu, oba stroje se uvidí po IPv6 i podle jména a zjistíte, kudy a jak daleko se IPv6 dostane ven. Nezapomeňte: pro test konkrétní rodiny vždy vynuťte <code>-4</code> / <code>-6</code>.</p>",
       checklist: [
-        "Klient: v <code>10-intranet.network</code> přibyla adresa <code>Address=fd12:3456:789a:1::2/64</code> a brána <code>Gateway=fd12:3456:789a:1::1</code>; IPv4 část zůstala beze změny",
-        "Po <code>networkctl reload</code> ověřena IPv6 adresa a výchozí trasa Klienta (<code>ip -6 addr</code>, <code>ip -6 route</code> — <code>default via fd12:3456:789a:1::1</code>)",
+        "Klient: v <code>/etc/network/interfaces</code> přibyla k intranetovému rozhraní stanza <code>iface … inet6 static</code> s <code>address fd12:3456:789a:1::2/64</code> a <code>gateway fd12:3456:789a:1::1</code>; IPv4 stanza zůstala beze změny",
+        "Po <code>systemctl restart networking</code> ověřena IPv6 adresa a výchozí trasa Klienta (<code>ip -6 addr</code>, <code>ip -6 route</code> — <code>default via fd12:3456:789a:1::1</code>)",
         "Otestováno <code>ping -6</code> Klient→Server (<code>fd12:3456:789a:1::1</code>) i Server→Klient (<code>fd12:3456:789a:1::2</code>)",
         "Prohlédnuta tabulka sousedů (<code>ip -6 neigh</code>) — zapsáno, kdo je v ní vidět, v jakém stavu a že NDP nahrazuje ARP",
         "Otestován ping na link-local adresu druhého stroje ve tvaru <code>fe80::…%rozhraní</code> a zapsáno, proč je nutné rozhraní zadat",
         "Do <code>/etc/hosts</code> obou strojů přidány IPv6 záznamy <code>server</code> a <code>klient</code> vedle IPv4 záznamů; ověřeno <code>getent ahostsv6 klient</code>",
         "Vyzkoušeno <code>ping -4 klient</code>, <code>ping -6 klient</code> a <code>ping klient</code> bez přepínače — zapsáno, kterou rodinu zvolil poslední příkaz a proč (viz RFC 6724)",
         "Cesta ven po IPv6: <code>ip -6 route get 2001:4860:4860::8888</code> ukazuje bránu Serveru; <code>ping -6 2001:4860:4860::8888</code> buď odpoví, nebo skončí zprávou <i>Destination unreachable</i> od Serveru — zapsáno, který případ nastal a co z něj plyne",
-        "<code>resolvectl query -6 www.seznam.cz</code> vrátil IPv6 adresu (AAAA), přestože je DNS server <code>8.8.8.8</code> dosažitelný jen po IPv4 — vysvětleno, proč rodina dotazu na DNS a rodina odpovědi spolu nesouvisejí"
+        "<code>getent ahostsv6 www.seznam.cz</code> vrátil IPv6 adresu (záznam AAAA), přestože je DNS server <code>8.8.8.8</code> dosažitelný jen po IPv4 — vysvětleno, proč rodina dotazu na DNS a rodina odpovědi spolu nesouvisejí"
       ],
       extra: cmd(`
 # --- KLIENT ---
-# přibývá IPv6 adresa a IPv6 brána, IPv4 zůstává (příklad názvu enp0s3)
-sudo nano /etc/systemd/network/10-intranet.network
-| [Match]
-| Name=enp0s3
-|
-| [Network]
-| Address=192.168.1.2/24
-| Gateway=192.168.1.1
-| Address=fd12:3456:789a:1::2/64
-| Gateway=fd12:3456:789a:1::1
+# přibývá IPv6 stanza, IPv4 stanza zůstává (příklad názvu enp0s3)
+sudo nano /etc/network/interfaces
+| auto enp0s3
+| iface enp0s3 inet static
+|     address 192.168.1.2/24
+|     gateway 192.168.1.1
+| iface enp0s3 inet6 static
+|     address fd12:3456:789a:1::2/64
+|     gateway fd12:3456:789a:1::1
 
-sudo networkctl reload
+sudo systemctl restart networking
 ip -6 addr show dev enp0s3
 ip -6 route show
 
@@ -1141,7 +1128,7 @@ ip -6 route get 2001:4860:4860::8888
 ping -6 -c 3 2001:4860:4860::8888
 
 # DNS: dotaz jde po IPv4 (8.8.8.8), odpovědí je IPv6 adresa (AAAA)
-resolvectl query -6 www.seznam.cz
+getent ahostsv6 www.seznam.cz
 `)
     },
     {
@@ -1154,7 +1141,7 @@ resolvectl query -6 www.seznam.cz
         "IPv4: <code>ping -4</code> Server↔Klient a <code>ping -4 www.seznam.cz</code> z Klienta fungují",
         "IPv6: <code>ping -6</code> Server↔Klient (podle adresy i jména) funguje; výsledek testu ven (<code>ping -6 2001:4860:4860::8888</code>) zapsán",
         "Pokud vše funguje a jste mezi prvními třemi týmy, zavolejte vyučujícího ke kontrole → hodnocení 1",
-        "Zapsáno srovnání s koncem kapitoly 6 — co přibylo (IPv6 adresy, IPv6 forwarding, firewall v <code>inet filter</code>) a co zůstalo stejné (NAT jen pro IPv4, jeden démon a jeden soubor na rozhraní)"
+        "Zapsáno srovnání s koncem kapitoly 6 — co přibylo (IPv6 stanzy, IPv6 forwarding, firewall v <code>inet filter</code>) a co zůstalo stejné (NAT jen pro IPv4, jeden démon networking a jeden soubor <code>/etc/network/interfaces</code>)"
       ],
       extra: cmd(`
 # na obou strojích
@@ -1163,7 +1150,7 @@ sudo reboot
 # po startu — na obou strojích, beze změny:
 ip addr show
 ip -6 route show
-networkctl status
+systemctl is-active networking
 
 # na Serveru navíc
 sysctl net.ipv4.ip_forward net.ipv6.conf.all.forwarding
@@ -1183,58 +1170,50 @@ ping -6 -c 3 2001:4860:4860::8888
 `)
     },
     {
-      num: 5, en: "Bonus: SLAAC (Router Advertisement)", title: "Fáze 5 — Bonus: Klient si IPv6 adresu vytvoří sám (SLAAC)",
-      body: "<p>⏱ bonus, orientačně 40 min. Server začne vysílat Router Advertisement a Klient si IPv6 adresu i výchozí trasu vytvoří sám — místo statické konfigurace z Fáze 3. Tuto fázi dělejte až po úspěšném ověření Fáze 4.</p>",
+      num: 5, en: "Bonus: SLAAC (radvd)", title: "Fáze 5 — Bonus: Klient si IPv6 adresu vytvoří sám (SLAAC)",
+      body: "<p>⏱ bonus, orientačně 40 min. Server začne vysílat Router Advertisement a Klient si IPv6 adresu i výchozí trasu vytvoří sám — místo statické konfigurace z Fáze 3. Démon networking sám RA vysílat neumí, proto na Serveru přibude samostatný démon <b>radvd</b>. Tuto fázi dělejte až po úspěšném ověření Fáze 4.</p>",
       checklist: [
-        "Server: v <code>10-intranet.network</code> přibylo <code>IPv6SendRA=yes</code> a sekce <code>[IPv6Prefix]</code> s <code>Prefix=fd12:3456:789a:1::/64</code>; změna načtena příkazem <code>networkctl reload</code>",
-        "Klient: konfigurace z Fáze 3 zálohována (<code>10-intranet.network.bak</code> — démon čte jen soubory <code>*.network</code>, záloha se ignoruje)",
-        "Klient: statická IPv6 <code>Address=…::2/64</code> a <code>Gateway=…::1</code> odstraněny a přidáno <code>IPv6AcceptRA=yes</code>; IPv4 část zůstává statická",
-        "Po <code>networkctl reload</code> (případně po restartu Klienta) má Klient IPv6 adresu z prefixu <code>fd12:3456:789a:1::/64</code> označenou <code>dynamic</code> a původní adresa <code>::2</code> zmizela",
+        "Server: nainstalován balíček <code>radvd</code> a vytvořen <code>/etc/radvd.conf</code> pro intranetové rozhraní s <code>AdvSendAdvert on</code> a prefixem <code>fd12:3456:789a:1::/64</code>",
+        "Server: démon <code>radvd</code> povolen a spuštěn (<code>systemctl enable --now radvd</code>) a ověřen jeho stav",
+        "Klient: konfigurace z Fáze 3 zálohována (<code>/etc/network/interfaces.bak</code>)",
+        "Klient: stanza <code>iface … inet6 static</code> nahrazena stanzou <code>iface … inet6 auto</code>; IPv4 stanza zůstává statická",
+        "Klient restartován (spolehlivě tak zmizí stará statická adresa <code>::2</code>) a má IPv6 adresu z prefixu <code>fd12:3456:789a:1::/64</code> označenou <code>dynamic</code>",
         "V <code>ip -6 route</code> je výchozí trasa <code>default via fe80::… proto ra</code> — zapsáno, že bránou je link-local adresa Serveru, ne jeho ULA adresa",
-        "<code>ping -6</code> na Server (<code>fd12:3456:789a:1::1</code>) funguje; zapsáno, že adresa Klienta už neodpovídá záznamu v <code>/etc/hosts</code> a proč se pro servery volí statické adresy",
-        "Klient restartován a ověřeno, že SLAAC adresa i trasa naskočily samy; zapsáno rozhodnutí, kterou metodu by tým zvolil pro Server a kterou pro Klienty v reálné školní síti"
+        "<code>ping -6</code> na Server (<code>fd12:3456:789a:1::1</code>) funguje; zapsáno, že adresa Klienta už neodpovídá záznamu v <code>/etc/hosts</code>, proč se pro servery volí statické adresy a kterou metodu by tým zvolil pro Server a kterou pro Klienty v reálné školní síti"
       ],
       extra: cmd(`
-# --- SERVER: přidat vysílání Router Advertisement ---
-sudo nano /etc/systemd/network/10-intranet.network
-| [Match]
-| Name=enp0s8
-|
-| [Network]
-| Address=192.168.1.1/24
-| Address=fd12:3456:789a:1::1/64
-| IPv6SendRA=yes
-|
-| [IPv6Prefix]
-| Prefix=fd12:3456:789a:1::/64
+# --- SERVER: démon radvd vysílá Router Advertisement do intranetu ---
+sudo apt install -y radvd
+sudo nano /etc/radvd.conf
+| interface enp0s8 {
+|     AdvSendAdvert on;
+|     prefix fd12:3456:789a:1::/64 {
+|         AdvOnLink on;
+|         AdvAutonomous on;
+|     };
+| };
+sudo systemctl enable --now radvd
+systemctl status radvd --no-pager
 
-sudo networkctl reload
+# --- KLIENT: záloha, pak statické IPv6 nahradit SLAAC ---
+sudo cp /etc/network/interfaces /etc/network/interfaces.bak
+sudo nano /etc/network/interfaces
+| auto enp0s3
+| iface enp0s3 inet static
+|     address 192.168.1.2/24
+|     gateway 192.168.1.1
+| iface enp0s3 inet6 auto
+sudo reboot
 
-# --- KLIENT: záloha, pak statické IPv6 nahradit příjmem RA ---
-# přípona .bak zajistí, že démon soubor ignoruje
-sudo cp /etc/systemd/network/10-intranet.network /etc/systemd/network/10-intranet.network.bak
-sudo nano /etc/systemd/network/10-intranet.network
-| [Match]
-| Name=enp0s3
-|
-| [Network]
-| Address=192.168.1.2/24
-| Gateway=192.168.1.1
-| IPv6AcceptRA=yes
-
-sudo networkctl reload
+# po startu Klienta:
 ip -6 addr show dev enp0s3
 ip -6 route show
 ping -6 -c 3 fd12:3456:789a:1::1
-
-# pokud stará adresa ::2 reload přežila, pomůže restart démona nebo celého stroje
-sudo systemctl restart systemd-networkd
-sudo reboot
 `)
     }
   ];
 
-  var ARTIFACT_TEXT = "Trvale funkční dual-stack síť Školy X — systemd-networkd + systemd-resolved (.network soubory, resolved.conf), /etc/sysctl.d/ (IPv4 i IPv6 forwarding) a /etc/nftables.conf (NAT jen pro IPv4, firewall inet filter pro obě rodiny). Odevzdejte: screenshoty obsahu konfiguračních souborů a výstupů ip addr, ip -6 route, networkctl status, nft list ruleset a pingů (-4 i -6, obě strany) po posledním restartu, a krátké zdůvodnění (50–100 slov), proč IPv6 nepotřebuje NAT a čím se dnešní stav liší od konce kapitoly 6.";
+  var ARTIFACT_TEXT = "Trvale funkční dual-stack síť Školy X — démon networking (/etc/network/interfaces se stanzami inet i inet6), /etc/sysctl.d/ (IPv4 i IPv6 forwarding) a /etc/nftables.conf (NAT jen pro IPv4, firewall inet filter pro obě rodiny). Odevzdejte: screenshoty obsahu konfiguračních souborů a výstupů ip addr, ip -6 route, nft list ruleset a pingů (-4 i -6, obě strany) po posledním restartu, a krátké zdůvodnění (50–100 slov), proč IPv6 nepotřebuje NAT a čím se dnešní stav liší od konce kapitoly 6.";
 
   var REFLECT = [
     "Co ve vaší síti dnes funguje po IPv4 i po IPv6, co jen po IPv4 — a kde přesně IPv6 provoz končí a proč?",
@@ -1244,10 +1223,11 @@ sudo reboot
   ];
 
   var SOURCES = [
-    {title:"systemd.network(5) — systemd (Debian manpages)", url:"https://manpages.debian.org/trixie/systemd/systemd.network.5.en.html", tag:"official", note:"Address=, Gateway=, DHCP=, IPv6AcceptRA=, IPv6SendRA=, [IPv6Prefix] — IPv4 i IPv6 v jednom souboru."},
-    {title:"networkctl(1) — systemd (Debian manpages)", url:"https://manpages.debian.org/trixie/systemd/networkctl.1.en.html", tag:"official", note:"reload, reconfigure a status — načtení změn bez restartu démona."},
-    {title:"resolved.conf(5) — systemd-resolved (Debian manpages)", url:"https://manpages.debian.org/trixie/systemd-resolved/resolved.conf.5.en.html", tag:"official", note:"DNS= přijímá IPv4 i IPv6 adresy serverů."},
-    {title:"resolvectl(1) — systemd-resolved (Debian manpages)", url:"https://manpages.debian.org/trixie/systemd-resolved/resolvectl.1.en.html", tag:"official", note:"query s přepínači -4/-6 (jen A / jen AAAA záznamy)."},
+    {title:"interfaces(5) — ifupdown (Debian 13)", url:"https://manpages.debian.org/trixie/ifupdown/interfaces.5.en.html", tag:"official", note:"Víc stanz pro jedno rozhraní; inet6 static (address, gateway, accept_ra) a inet6 auto (accept_ra výchozí 2)."},
+    {title:"radvd.conf(5) — radvd (Debian 13)", url:"https://manpages.debian.org/trixie/radvd/radvd.conf.5.en.html", tag:"official", note:"AdvSendAdvert, blok prefix (AdvOnLink, AdvAutonomous), MaxRtrAdvInterval a AdvDefaultLifetime."},
+    {title:"radvd(8) — radvd (Debian 13)", url:"https://manpages.debian.org/trixie/radvd/radvd.8.en.html", tag:"official", note:"Démon vysílající Router Advertisement, konfigurace /etc/radvd.conf."},
+    {title:"getent(1) — Linux manuál", url:"https://man7.org/linux/man-pages/man1/getent.1.html", tag:"official", note:"ahostsv4 / ahostsv6 — překlad jména jen na IPv4 / jen na IPv6 adresy."},
+    {title:"resolv.conf(5) — Linux manuál", url:"https://man7.org/linux/man-pages/man5/resolv.conf.5.html", tag:"official", note:"nameserver, pořadí serverů, MAXNS = 3."},
     {title:"sysctl.d(5) — Linux manuál", url:"https://man7.org/linux/man-pages/man5/sysctl.d.5.html", tag:"official", note:"Trvalé soubory /etc/sysctl.d/*.conf (net.ipv6.conf.all.forwarding)."},
     {title:"IP Sysctl — Linux kernel documentation", url:"https://docs.kernel.org/networking/ip-sysctl.html", tag:"official", note:"IPv6 forwarding (režim hostitele/routeru) a accept_ra."},
     {title:"ping(8) — iputils-ping (Debian manpages)", url:"https://manpages.debian.org/trixie/iputils-ping/ping.8.en.html", tag:"official", note:"Přepínače -4 (jen IPv4) a -6 (jen IPv6)."},

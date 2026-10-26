@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>10 Úvod do DNS, DNS dotazy, DNS klient · Operační systém Linux</title>
-<meta name="description" content="Úvod do DNS v Debianu 13: jmenný prostor a zóny, kořenové, TLD a autoritativní servery, rekurzivní a iterativní dotazy (animace), typy záznamů, DNS klient (resolver) se systemd-resolved, dotazy host/nslookup/dig/resolvectl a rozbor odpovědí. Kapitola 10, 1 vyučovací hodina.">
+<meta name="description" content="Úvod do DNS v Debianu 13: jmenný prostor a zóny, kořenové, TLD a autoritativní servery, rekurzivní a iterativní dotazy (animace), typy záznamů, DNS klient (resolver) — glibc a /etc/resolv.conf, dotazy host/nslookup/dig a rozbor odpovědí. Kapitola 10, 1 vyučovací hodina.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -479,7 +479,7 @@ pre.digout .d{color:var(--ink-faint);}
         <table class="src-table">
           <thead><tr><th>Účastník</th><th>Co dělá</th><th>U nás</th></tr></thead>
           <tbody>
-            <tr><td><b>Stub resolver</b> (DNS klient)</td><td>neumí překlad dokončit sám — pošle <b>rekurzivní dotaz</b> resolveru a čeká na hotovou odpověď</td><td>na Klientovi knihovna glibc + <code>systemd-resolved</code> (127.0.0.53)</td></tr>
+            <tr><td><b>Stub resolver</b> (DNS klient)</td><td>neumí překlad dokončit sám — pošle <b>rekurzivní dotaz</b> resolveru a čeká na hotovou odpověď</td><td>na Klientovi knihovna glibc — servery bere z <code>/etc/resolv.conf</code>, vlastní cache nemá</td></tr>
             <tr><td><b>Rekurzivní resolver</b></td><td>dohledá odpověď za klienta: ptá se postupně dalších serverů, odpovědi ukládá do <b>cache</b></td><td><code>8.8.8.8</code> (Google Public DNS), DNS poskytovatele, od příští kapitoly Bind9 na Serveru</td></tr>
             <tr><td><b>Kořenový server</b> (root)</td><td>zná jen servery všech TLD — na dotaz odpoví <b>odkazem</b> (referral)</td><td><code>a.root-servers.net</code> … <code>m.root-servers.net</code></td></tr>
             <tr><td><b>TLD server</b></td><td>zná servery domén druhého řádu ve své TLD — opět odkáže dál</td><td>pro <code>cz</code> servery CZ.NIC, např. <code>a.ns.nic.cz</code></td></tr>
@@ -506,8 +506,8 @@ pre.digout .d{color:var(--ink-faint);}
 <text x="115" y="229" text-anchor="middle" font-size="9.5" fill="#54666F">ping · firefox · apt</text>
 <rect x="32" y="256" width="166" height="52" rx="10" fill="#EAF0F3" stroke="#2E4657" stroke-width="1.4"/>
 <text x="115" y="276" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2E38">stub resolver</text>
-<text x="115" y="293" text-anchor="middle" font-size="9.5" fill="#54666F">systemd-resolved</text>
-<text x="115" y="304" text-anchor="middle" font-size="9.5" fill="#54666F">127.0.0.53 · cache</text>
+<text x="115" y="293" text-anchor="middle" font-size="9.5" fill="#54666F">glibc (getaddrinfo)</text>
+<text x="115" y="304" text-anchor="middle" font-size="9.5" fill="#54666F">/etc/resolv.conf</text>
 <path d="M115 241 L115 254" stroke="#47657D" stroke-width="1.6" fill="none" marker-end="url(#ar-47657D)"/>
 <rect x="360" y="140" width="200" height="180" rx="16" fill="#FFFFFF" stroke="#47657D" stroke-width="2"/>
 <text x="460" y="164" text-anchor="middle" font-size="14" font-weight="700" fill="#1E2E38">Rekurzivní resolver</text>
@@ -625,7 +625,7 @@ pre.digout .d{color:var(--ink-faint);}
         <p style="margin-bottom:0;"><b>Kořenové servery:</b> existuje <b>13 jmen</b> <code>a</code>–<code>m.root-servers.net</code>, provozuje je <b>12 nezávislých organizací</b> (Verisign má A i J). Nejde ale o 13 počítačů: díky <b>anycastu</b> běží po světě přes <b>2 000 instancí</b> (údaj root-servers.org, říjen 2026). Adresy kořenových serverů musí mít každý rekurzivní resolver předem (tzv. <i>root hints</i>), jinak by neměl kde začít.</p>
       </div>
       <div class="callout">
-        <p style="margin-bottom:0;"><b>Cache a TTL.</b> Každý záznam má <b>TTL</b> (time to live) v sekundách — tak dlouho si ho smí resolver pamatovat. Proto se celá cesta přes kořen děje jen zřídka: většinu dotazů resolver vyřídí z cache a TTL v odpovědi pak <b>odpočítává</b>. Cache má i <code>systemd-resolved</code> na Klientovi. Důsledek pro správce: změna záznamu se po internetu „rozšíří“ až po vypršení starého TTL.</p>
+        <p style="margin-bottom:0;"><b>Cache a TTL.</b> Každý záznam má <b>TTL</b> (time to live) v sekundách — tak dlouho si ho smí resolver pamatovat. Proto se celá cesta přes kořen děje jen zřídka: většinu dotazů resolver vyřídí z cache a TTL v odpovědi pak <b>odpočítává</b>. Klient s démonem networking vlastní DNS cache nemá — každý dotaz jde znovu na server z <code>/etc/resolv.conf</code> a cache je až tam. Důsledek pro správce: změna záznamu se po internetu „rozšíří“ až po vypršení starého TTL.</p>
       </div>
 
       <!-- ===================== C — ZÁZNAMY A PROTOKOL ===================== -->
@@ -653,26 +653,26 @@ pre.digout .d{color:var(--ink-faint);}
 
       <!-- ===================== D — DNS KLIENT ===================== -->
       <h3>D · DNS klient (resolver) v Debianu 13</h3>
-      <p class="lede" style="margin-bottom:.9rem;">Když aplikace (ping, prohlížeč, apt) potřebuje adresu, zavolá funkci knihovny glibc <code>getaddrinfo()</code>. Ta se podle <code>/etc/nsswitch.conf</code> podívá nejdřív do <code>/etc/hosts</code> a pak do DNS. Na vašich strojích od kapitoly 6 obsluhuje DNS démon <b>systemd-resolved</b>: poslouchá na <code>127.0.0.53</code>, má vlastní cache a dotazy posílá na servery z <code>/etc/systemd/resolved.conf</code>.</p>
+      <p class="lede" style="margin-bottom:.9rem;">Když aplikace (ping, prohlížeč, apt) potřebuje adresu, zavolá funkci knihovny glibc <code>getaddrinfo()</code>. Ta se podle <code>/etc/nsswitch.conf</code> podívá nejdřív do <code>/etc/hosts</code> a pak do DNS. Na vašich strojích od kapitoly 6 spravuje síť démon <b>networking</b> a DNS klient je co nejjednodušší: glibc vezme DNS servery přímo z obyčejného souboru <code>/etc/resolv.conf</code> a ptá se jich sama — žádný mezičlánek a žádná cache na Klientovi.</p>
       <div style="overflow-x:auto;">
         <table class="src-table">
           <thead><tr><th>Soubor / nástroj</th><th>Role</th><th>Co v něm uvidíte</th></tr></thead>
           <tbody>
-            <tr><td><code>/etc/nsswitch.conf</code></td><td>pořadí zdrojů pro překlad jmen</td><td>řádek <code>hosts:</code>, typicky <code>files … dns</code>; <code>files</code> = <code>/etc/hosts</code>. S balíkem <code>libnss-resolve</code> navíc modul <code>resolve</code>.</td></tr>
+            <tr><td><code>/etc/nsswitch.conf</code></td><td>pořadí zdrojů pro překlad jmen</td><td>řádek <code>hosts:</code>, typicky <code>files … dns</code>; <code>files</code> = <code>/etc/hosts</code></td></tr>
             <tr><td><code>/etc/hosts</code></td><td>ruční statický překlad (kapitoly 5 a 7)</td><td><code>192.168.1.1  server.vyuka.cz server</code></td></tr>
-            <tr><td><code>/etc/resolv.conf</code></td><td>komu posílat DNS dotazy (čte glibc i <code>dig</code>, <code>host</code>, <code>nslookup</code>)</td><td>symlink na <code>/run/systemd/resolve/stub-resolv.conf</code> → <code>nameserver 127.0.0.53</code></td></tr>
-            <tr><td><code>/etc/systemd/resolved.conf</code></td><td>konfigurace systemd-resolved — skutečné DNS servery</td><td><code>[Resolve]</code>, <code>DNS=8.8.8.8</code>, <code>FallbackDNS=</code>, <code>Domains=</code>, <code>Cache=yes</code>, <code>ReadEtcHosts=yes</code></td></tr>
-            <tr><td><code>/run/systemd/resolve/resolv.conf</code></td><td>výpis skutečných serverů, které resolved používá</td><td><code>nameserver 8.8.8.8</code></td></tr>
-            <tr><td><code>resolvectl</code></td><td>ovládání a diagnostika resolved</td><td><code>status</code>, <code>dns</code>, <code>query</code>, <code>statistics</code>, <code>flush-caches</code></td></tr>
+            <tr><td><code>/etc/resolv.conf</code></td><td>komu posílat DNS dotazy (čte glibc i <code>dig</code>, <code>host</code>, <code>nslookup</code>)</td><td>obyčejný soubor: <code>nameserver 8.8.8.8</code> — nejvýš 3 řádky <code>nameserver</code>, ptají se v uvedeném pořadí</td></tr>
+            <tr><td><code>dhclient</code> (jen Server)</td><td>u rozhraní s DHCP přepisuje <code>/etc/resolv.conf</code> servery od DHCP serveru</td><td>na Serveru proto ruční úpravy souboru nevydrží (řešení v kapitole 11)</td></tr>
+            <tr><td><code>getent hosts</code></td><td>překlad přesně jako aplikace</td><td>jde přes <code>nsswitch.conf</code>, tedy i přes <code>/etc/hosts</code></td></tr>
           </tbody>
         </table>
       </div>
       <div class="callout">
-        <p><b>Dva stub listenery systemd-resolved:</b> <code>127.0.0.53</code> poskytuje plnou funkčnost resolveru (cache, lokální záznamy, validaci DNSSEC). <code>127.0.0.54</code> je „proxy“ — zprávy předává na nadřazený server téměř beze změny, bez lokálního zpracování. Rozdíl využijete v úkolu A3.</p>
-        <p style="margin-bottom:0;"><b>Řádek <code>search</code></b> v <code>resolv.conf</code> (v <code>resolved.conf</code> klíč <code>Domains=</code>) doplňuje ke krátkým jménům doménu. S <code>Domains=vyuka.cz</code> by se jméno <code>server</code> zkoušelo jako <code>server.vyuka.cz</code>.</p>
+        <p><b>Když první server neodpovídá.</b> glibc zkouší servery v pořadí, v jakém jsou v <code>/etc/resolv.conf</code>. Když dotaz vyprší (výchozí <code>timeout</code> je 5 s), zkusí další server (resolv.conf(5)). Nedostupný první server tak každý překlad zpomalí — vyzkoušíte si to v bonusu úkolu A3.</p>
+        <p><b>Řádek <code>search</code></b> v <code>resolv.conf</code> doplňuje ke krátkým jménům doménu. S <code>search vyuka.cz</code> by se jméno <code>server</code> zkoušelo i jako <code>server.vyuka.cz</code>.</p>
+        <p style="margin-bottom:0;"><b>Vidíte v resolv.conf <code>nameserver 127.0.0.53</code>?</b> To je místní stub démona systemd-resolved z volitelné části kapitoly 6. Standardem Školy X je networking — vraťte se k němu podle fáze 6 kapitoly 6.</p>
       </div>
       <div class="callout">
-        <p style="margin-bottom:0;"><b>Pozor — poučení z kapitoly 5:</b> nástroje <code>dig</code>, <code>host</code> a <code>nslookup</code> jsou <b>DNS nástroje</b>. Neřídí se <code>nsswitch.conf</code> a <code>/etc/hosts</code> samy nečtou — pošlou dotaz přímo DNS serveru z <code>/etc/resolv.conf</code> (nebo zadanému <code>@serveru</code>). Jak jméno vidí <b>celý systém</b> (tak jako ping nebo prohlížeč), ukáže <code>getent hosts JMÉNO</code>, případně <code>resolvectl query JMÉNO</code>.</p>
+        <p style="margin-bottom:0;"><b>Pozor — poučení z kapitoly 5:</b> nástroje <code>dig</code>, <code>host</code> a <code>nslookup</code> jsou <b>DNS nástroje</b>. Neřídí se <code>nsswitch.conf</code> a <code>/etc/hosts</code> samy nečtou — pošlou dotaz přímo DNS serveru z <code>/etc/resolv.conf</code> (nebo zadanému <code>@serveru</code>). Jak jméno vidí <b>celý systém</b> (tak jako ping nebo prohlížeč), ukáže <code>getent hosts JMÉNO</code>.</p>
       </div>
 
       <!-- ===================== E — NÁSTROJE A ROZBOR ODPOVĚDI ===================== -->
@@ -684,7 +684,6 @@ pre.digout .d{color:var(--ink-faint);}
             <tr><td><b>host</b></td><td><code>bind9-dnsutils</code></td><td>rychlá stručná odpověď; bez volby vypíše A, AAAA i MX</td></tr>
             <tr><td><b>nslookup</b></td><td><code>bind9-dnsutils</code></td><td>klasika dostupná i ve Windows; hlásí <i>Non-authoritative answer</i></td></tr>
             <tr><td><b>dig</b></td><td><code>bind9-dnsutils</code></td><td>nástroj správce: celá odpověď se všemi sekcemi a příznaky, <code>+trace</code>, <code>+short</code></td></tr>
-            <tr><td><b>resolvectl query</b></td><td><code>systemd-resolved</code></td><td>dotaz <b>přes systemd-resolved</b> včetně jeho cache a <code>/etc/hosts</code></td></tr>
             <tr><td><b>getent hosts</b></td><td><code>libc-bin</code></td><td>překlad přesně jako aplikace — přes <code>nsswitch.conf</code></td></tr>
           </tbody>
         </table>
@@ -702,7 +701,7 @@ pre.digout .d{color:var(--ink-faint);}
 <span class="m" style="visibility:hidden">5</span>www.seznam.cz.          187     IN      A       77.75.79.222
 
 <span class="m">6</span><span class="k">;; Query time: 32 msec</span>
-<span class="m">7</span><span class="k">;; SERVER: 127.0.0.53#53(127.0.0.53) (UDP)</span>
+<span class="m">7</span><span class="k">;; SERVER: 8.8.8.8#53(8.8.8.8) (UDP)</span>
 <span class="d">;; MSG SIZE  rcvd: 74</span></pre>
       <div style="overflow-x:auto;">
         <table class="src-table">
@@ -714,7 +713,7 @@ pre.digout .d{color:var(--ink-faint);}
             <tr><td><b>4</b></td><td>ANSWER · AUTHORITY · ADDITIONAL</td><td>odpověď · NS záznamy (u odkazu kam dál) · doplňující údaje (glue adresy). Prázdná ANSWER + vyplněná AUTHORITY = <b>odkaz</b> (referral).</td></tr>
             <tr><td><b>5</b></td><td>TTL (číslo ve 2. sloupci)</td><td>kolik sekund ještě smí záznam zůstat v cache — při opakovaném dotazu přes cache klesá</td></tr>
             <tr><td><b>6</b></td><td>Query time</td><td>doba odpovědi; z cache řádově 0–1 ms, přes internet desítky ms</td></tr>
-            <tr><td><b>7</b></td><td>SERVER</td><td>kdo odpověděl — tady stub systemd-resolved, ne přímo 8.8.8.8</td></tr>
+            <tr><td><b>7</b></td><td>SERVER</td><td>kdo odpověděl — první server z <code>/etc/resolv.conf</code> (tady 8.8.8.8)</td></tr>
           </tbody>
         </table>
       </div>
@@ -725,9 +724,7 @@ pre.digout .d{color:var(--ink-faint);}
         <table class="src-table">
           <thead><tr><th>Příkaz</th><th>Co dělá</th><th>Poznámka</th></tr></thead>
           <tbody>
-            <tr><td><b>resolvectl status</b> · <b>resolvectl dns</b></td><td>Nastavení resolveru, aktuální DNS server pro rozhraní</td><td>řádek <code>Current DNS Server</code></td></tr>
-            <tr><td><b>resolvectl query [-t TYP] JMÉNO</b></td><td>Dotaz přes systemd-resolved</td><td><code>--cache=no</code> obejde cache</td></tr>
-            <tr><td><b>resolvectl statistics</b> · <b>flush-caches</b></td><td>Statistiky (zásahy cache) · vyprázdnění cache</td><td></td></tr>
+            <tr><td><b>cat /etc/resolv.conf</b> · <b>ls -l /etc/resolv.conf</b></td><td>Které DNS servery Klient používá · je to obyčejný soubor?</td><td>servery v pořadí, v jakém se zkoušejí</td></tr>
             <tr><td><b>getent hosts JMÉNO</b></td><td>Překlad jako aplikace (nsswitch)</td><td>bere v úvahu <code>/etc/hosts</code></td></tr>
             <tr><td><b>host [-t TYP] JMÉNO [SERVER]</b></td><td>Stručný dotaz</td><td><code>host 8.8.8.8</code> = reverzní dotaz</td></tr>
             <tr><td><b>nslookup [-query=TYP] JMÉNO [SERVER]</b></td><td>Dotaz, interaktivní režim bez argumentů</td><td></td></tr>
@@ -803,7 +800,7 @@ pre.digout .d{color:var(--ink-faint);}
             <li><b>Začínající</b> — položí dotaz <code>host</code> nebo <code>nslookup</code>, ale nenajde nastavení resolveru.</li>
             <li><b>Rozvíjející se</b> — zjistí nastavení resolveru a položí dotazy na různé typy, změnu DNS serveru neověří.</li>
             <li><b>Očekávaná úroveň</b> — splní části A–C: změněný a ověřený DNS server, dotazy na všechny typy, <code>+trace</code> a autoritativní dotaz s rozborem.</li>
-            <li><b>Nad rámec</b> — doloží měřením vliv cache (TTL, Query time, statistiky) a rozdíl stubů 127.0.0.53 / 127.0.0.54.</li>
+            <li><b>Nad rámec</b> — doloží měřením vliv cache (TTL, Query time) u dvou různých resolverů a zpomalení překladu při nedostupném prvním serveru.</li>
           </ul>
         </div>
         <div class="rubric-card">
@@ -820,7 +817,7 @@ pre.digout .d{color:var(--ink-faint);}
           <ul class="level-list">
             <li><b>Začínající</b> — potřebuje pomoc u každého dotazu.</li>
             <li><b>Rozvíjející se</b> — dotazy položí sám, s rozborem odpovědí potřebuje vést.</li>
-            <li><b>Očekávaná úroveň</b> — pracuje samostatně, nejasnosti dohledá v manuálových stránkách (<code>man dig</code>, <code>man resolved.conf</code>).</li>
+            <li><b>Očekávaná úroveň</b> — pracuje samostatně, nejasnosti dohledá v manuálových stránkách (<code>man dig</code>, <code>man resolv.conf</code>).</li>
             <li><b>Nad rámec</b> — pomůže spolužákovi najít příčinu, proč mu nefunguje <code>+trace</code> nebo změna DNS serveru.</li>
           </ul>
         </div>
@@ -831,8 +828,8 @@ pre.digout .d{color:var(--ink-faint);}
       <ul class="checklist" id="eval-checklist">
         <li><input type="checkbox" id="ev-1"><label for="ev-1">Umím popsat strom DNS, FQDN, rozdíl mezi doménou a zónou a co je delegace.</label></li>
         <li><input type="checkbox" id="ev-2"><label for="ev-2">Umím krok za krokem popsat cestu dotazu přes kořenový, TLD a autoritativní server a rozlišit rekurzivní a iterativní dotaz.</label></li>
-        <li><input type="checkbox" id="ev-3"><label for="ev-3">Vím, kde je v Debianu 13 nastaven DNS klient (nsswitch.conf, hosts, resolv.conf, resolved.conf) a k čemu je 127.0.0.53.</label></li>
-        <li><input type="checkbox" id="ev-4"><label for="ev-4">Umím změnit DNS server klienta a změnu ověřit (resolvectl status / dns, dig).</label></li>
+        <li><input type="checkbox" id="ev-3"><label for="ev-3">Vím, kde je v Debianu 13 nastaven DNS klient (nsswitch.conf, hosts, resolv.conf) a v jakém pořadí se DNS servery zkoušejí.</label></li>
+        <li><input type="checkbox" id="ev-4"><label for="ev-4">Umím změnit DNS servery klienta v /etc/resolv.conf a změnu ověřit (cat, dig — řádek SERVER).</label></li>
         <li><input type="checkbox" id="ev-5"><label for="ev-5">Vím, proč dig/host/nslookup nečtou /etc/hosts a čím to ověřím (getent hosts).</label></li>
         <li><input type="checkbox" id="ev-6"><label for="ev-6">Umím se zeptat na záznamy A, AAAA, CNAME, MX, NS, SOA, PTR a TXT.</label></li>
         <li><input type="checkbox" id="ev-7"><label for="ev-7">Umím v odpovědi dig najít status, příznaky (qr, aa, rd, ra), sekce, TTL a server, který odpověděl.</label></li>
@@ -850,7 +847,7 @@ pre.digout .d{color:var(--ink-faint);}
       <h2>Reflexe a sdílení</h2>
       <p class="lede">Zapište si stručné odpovědi — jsou součástí vašeho portfolia a podkladem pro hodnocení.</p>
       <div class="reflect-grid" id="reflect-grid"></div>
-      <div class="share-note">📎 Screenshoty nastavení resolveru (ls -l /etc/resolv.conf, resolvectl status), změněného DNS serveru, porovnání getent × dig u server.vyuka.cz, dotazů na typy záznamů, rozboru odpovědi dig, autoritativní odpovědi s příznakem aa a výpisu dig +trace ukládejte do sdílené složky týmu.</div>
+      <div class="share-note">📎 Screenshoty nastavení resolveru (ls -l a obsah /etc/resolv.conf), změněného DNS serveru, porovnání getent × dig u server.vyuka.cz, dotazů na typy záznamů, rozboru odpovědi dig, autoritativní odpovědi s příznakem aa a výpisu dig +trace ukládejte do sdílené složky týmu.</div>
     </section>
 
     <!-- SOURCES -->
@@ -912,7 +909,7 @@ pre.digout .d{color:var(--ink-faint);}
       "Proč DNS není jeden velký server se všemi jmény, ale strom zón s delegacemi?",
       "Jakou cestou putuje dotaz na www.seznam.cz, když ho nikdo nemá v cache — a kolik dotazů při tom pošle klient a kolik resolver?",
       "Čím se liší autoritativní a neautoritativní odpověď a jak to poznám ve výstupu dig nebo nslookup?",
-      "Kde je v Debianu 13 nastaveno, kterého DNS serveru se Klient ptá, a proč je v /etc/resolv.conf adresa 127.0.0.53?",
+      "Kde je v Debianu 13 nastaveno, kterého DNS serveru se Klient ptá, a proč záleží na pořadí řádků nameserver?",
       "Proč může getent hosts vrátit jinou odpověď než dig — a kterému z nich věří ping a prohlížeč?"
     ],
     resources: [
@@ -949,11 +946,12 @@ pre.digout .d{color:var(--ink-faint);}
         ]
       },
       {
-        title: "systemd-resolved.service(8), resolved.conf(5), resolvectl(1)",
+        title: "resolv.conf(5) a dhclient-script(8) — DNS klient bez démona",
         tag: "official",
         items: [
-          "Stub 127.0.0.53 (plná funkčnost) a 127.0.0.54 (proxy bez lokálního zpracování); čtyři režimy <code>/etc/resolv.conf</code> (doporučený symlink na <code>stub-resolv.conf</code>); <code>DNS=</code>, <code>FallbackDNS=</code>, <code>Domains=</code>, <code>ReadEtcHosts=yes</code>, <code>Cache=yes</code>; <code>resolvectl query -t TYP</code>, <code>--cache=no</code>, <code>statistics</code>, <code>flush-caches</code>.",
-          "<a href='https://manpages.debian.org/trixie/systemd-resolved/systemd-resolved.service.8.en.html' target='_blank' rel='noopener'>…/systemd-resolved.service.8</a> · <a href='https://manpages.debian.org/trixie/systemd-resolved/resolved.conf.5.en.html' target='_blank' rel='noopener'>…/resolved.conf.5</a> · <a href='https://manpages.debian.org/trixie/systemd-resolved/resolvectl.1.en.html' target='_blank' rel='noopener'>…/resolvectl.1</a>"
+          "<code>nameserver</code>: nejvýš 3 (MAXNS), dotazují se v uvedeném pořadí; když dotaz vyprší, zkusí se další server (volba <code>timeout</code>, výchozí 5 s). <code>search</code> doplňuje doménu ke jménům bez tečky.",
+          "dhclient-script: při získání zápůjčky se vytvoří nový <code>/etc/resolv.conf</code> ze serverů od DHCP — proto na Serveru s DHCP ruční zápis nevydrží.",
+          "<a href='https://man7.org/linux/man-pages/man5/resolv.conf.5.html' target='_blank' rel='noopener'>…/resolv.conf.5</a> · <a href='https://manpages.debian.org/trixie/isc-dhcp-client/dhclient-script.8.en.html' target='_blank' rel='noopener'>…/dhclient-script.8</a>"
         ]
       },
       {
@@ -1021,10 +1019,10 @@ pre.digout .d{color:var(--ink-faint);}
       explain: "DNS nástroje nečtou <code>nsswitch.conf</code> ani <code>/etc/hosts</code>. Jak jméno uvidí aplikace (ping, prohlížeč), ověříte <code>getent hosts</code>."
     },
     {
-      q: "V <code>/etc/resolv.conf</code> Klienta je jen <code>nameserver 127.0.0.53</code>. Co to znamená?",
-      opts: ["DNS je vypnuté", "Dotazy jdou na lokální stub démona systemd-resolved; skutečné servery (např. 8.8.8.8) jsou v resolved.conf a ukáže je resolvectl status", "Na Klientovi běží Bind9", "Je to chyba, má tam být 8.8.8.8"],
+      q: "V <code>/etc/resolv.conf</code> Klienta jsou řádky <code>nameserver 8.8.8.8</code> a <code>nameserver 1.1.1.1</code>. Kdy se Klient zeptá 1.1.1.1?",
+      opts: ["Vždy oběma serverům zároveň", "Jen když dotaz na 8.8.8.8 vyprší — servery se zkoušejí v uvedeném pořadí", "Střídavě, každý druhý dotaz", "Nikdy, platí jen první řádek"],
       correct: 1,
-      explain: "<code>/etc/resolv.conf</code> je symlink na <code>/run/systemd/resolve/stub-resolv.conf</code>. resolved má vlastní cache a dotazy přeposílá serverům z <code>DNS=</code>."
+      explain: "Podle resolv.conf(5) se resolver ptá serverů v pořadí, v jakém jsou uvedené, a další zkusí, až když dotaz vyprší (výchozí timeout 5 s). Střídání by zapnula volba <code>options rotate</code>."
     },
     {
       q: "dig vrátí <code>status: NXDOMAIN</code>. Co to znamená?",
@@ -1039,66 +1037,60 @@ pre.digout .d{color:var(--ink-faint);}
   var ACT = [
     {
       num: "A", en: "DNS klient · Klient", title: "3. ČÁST A – KONFIGURACE DNS KLIENTA (RESOLVERU)",
-      body: "<p>⏱ orientačně 9 min. Pracujte na <b>Klientovi</b>. Nejdřív zjistěte, jak je resolver nastaven <b>teď</b> (od kapitol 6–7: <code>systemd-resolved</code>, <code>DNS=8.8.8.8</code>), a teprve pak měňte. Pokud chybí příkazy <code>dig</code>, <code>host</code> a <code>nslookup</code>, nainstalujte balík <code>bind9-dnsutils</code>.</p>",
+      body: "<p>⏱ orientačně 9 min. Pracujte na <b>Klientovi</b>. Nejdřív zjistěte, jak je resolver nastaven <b>teď</b> (od kapitoly 6: démon <code>networking</code>, obyčejný <code>/etc/resolv.conf</code> s <code>nameserver 8.8.8.8</code>), a teprve pak měňte. Pokud chybí příkazy <code>dig</code>, <code>host</code> a <code>nslookup</code>, nainstalujte nejdřív balík <code>bind9-dnsutils</code>.</p>",
       checklist: [
-        "<b>3.1 Úkol A1 – Současný stav resolveru</b> — <b>3.1.1</b> Zjisti, zda je <code>/etc/resolv.conf</code> obyčejný soubor, nebo symbolický odkaz, a na co ukazuje.",
-        "<b>3.1.2</b> Zapiš, jaký <code>nameserver</code> v něm je, a vysvětli, proč to není 8.8.8.8.",
-        "<b>3.1.3</b> Zjisti, který DNS server Klient skutečně používá (Current DNS Server).",
+        "<b>3.1 Úkol A1 – Současný stav resolveru</b> — <b>3.1.1</b> Zjisti, zda je <code>/etc/resolv.conf</code> obyčejný soubor, nebo symbolický odkaz.",
+        "<b>3.1.2</b> Zapiš, jaké <code>nameserver</code> v něm jsou a kdo je tam zapsal.",
+        "<b>3.1.3</b> Ověř dotazem <code>dig</code>, který server Klientovi skutečně odpovídá (řádek SERVER).",
         "<b>3.1.4</b> Najdi v <code>/etc/nsswitch.conf</code> řádek <code>hosts:</code> a zapiš pořadí zdrojů.",
         "<b>3.2 Úkol A2 – Změna DNS serverů</b> — <b>3.2.1</b> Nastav Klientovi dva DNS servery: <code>8.8.8.8</code> a <code>1.1.1.1</code>.",
-        "<b>3.2.2</b> Restartuj resolver a ověř, že platí oba servery.",
-        "<b>3.2.3</b> Porovnej obsah <code>/etc/resolv.conf</code> a <code>/run/systemd/resolve/resolv.conf</code>.",
+        "<b>3.2.2</b> Ověř, že platí oba servery, a zapiš, v jakém pořadí se použijí.",
+        "<b>3.2.3</b> Vysvětli, proč jsi po změně nemusel nic restartovat — a co by se se stejnou změnou stalo na Serveru, který adresu dostává přes DHCP.",
         "<b>3.3 Úkol A3 – Kdo odpovídá na jméno server.vyuka.cz</b> — <b>3.3.1</b> Přelož jméno <code>server.vyuka.cz</code> tak, jak ho vidí aplikace, a pak dotazem přímo na DNS server 8.8.8.8.",
         "<b>3.3.2</b> Vysvětli rozdíl ve výsledcích.",
-        "<b>3.3.3</b> <i>Bonus:</i> zeptej se stejně na stub 127.0.0.53 a 127.0.0.54 a výsledek vysvětli."
+        "<b>3.3.3</b> <i>Bonus:</i> dočasně dej na první místo v <code>/etc/resolv.conf</code> nedosažitelný server <code>192.0.2.1</code>, změř, jak dlouho trvá překlad jména, a výsledek vysvětli. Pak soubor vrať."
       ],
       extra: cmd(`
 # ===== A1 – současný stav (na Klientovi) =====
+sudo apt install bind9-dnsutils          # dig, host, nslookup (pokud chybí)
 ls -l /etc/resolv.conf
-| lrwxrwxrwx 1 root root … /etc/resolv.conf -> /run/systemd/resolve/stub-resolv.conf
-grep -v '^#' /etc/resolv.conf
-| nameserver 127.0.0.53
-| options edns0 trust-ad
-| search .
-resolvectl status
-| Global
-|        Protocols: …
-| resolv.conf mode: stub
-| Current DNS Server: 8.8.8.8
-|        DNS Servers: 8.8.8.8
+| -rw-r--r-- 1 root root … /etc/resolv.conf          # obyčejný soubor, ne odkaz
+cat /etc/resolv.conf
+| nameserver 8.8.8.8
+dig www.seznam.cz | grep SERVER
+| ;; SERVER: 8.8.8.8#53(8.8.8.8) (UDP)
 grep '^hosts:' /etc/nsswitch.conf
 | hosts:          files dns          # files = /etc/hosts, pak DNS (může obsahovat i další moduly)
 
 # ===== A2 – dva DNS servery =====
-sudo nano /etc/systemd/resolved.conf
-| [Resolve]
-| DNS=8.8.8.8 1.1.1.1
-sudo systemctl restart systemd-resolved
-resolvectl status | grep -A1 'DNS Server'
-| Current DNS Server: 8.8.8.8
-|        DNS Servers: 8.8.8.8 1.1.1.1
-resolvectl dns
-cat /run/systemd/resolve/resolv.conf | grep nameserver
+sudo nano /etc/resolv.conf
 | nameserver 8.8.8.8
 | nameserver 1.1.1.1
-grep nameserver /etc/resolv.conf
-| nameserver 127.0.0.53                 # stub — beze změny
+cat /etc/resolv.conf
+dig www.seznam.cz | grep SERVER          # odpovídá první server: 8.8.8.8
+# nic se nerestartuje — soubor se čte při dalších dotazech
 
 # ===== A3 – kdo odpovídá na server.vyuka.cz =====
-sudo apt install bind9-dnsutils          # dig, host, nslookup (pokud chybí)
 getent hosts server.vyuka.cz             # jako aplikace: nsswitch → files
 | 192.168.1.1     server.vyuka.cz server
 dig @8.8.8.8 server.vyuka.cz +noall +comments +answer | grep -E 'status|IN'
 # → nikdy 192.168.1.1 (veřejný DNS o /etc/hosts Klienta neví)
-# bonus:
-dig @127.0.0.53 server.vyuka.cz +short   # plný stub resolved (ReadEtcHosts=yes)
-dig @127.0.0.54 server.vyuka.cz +short   # proxy stub — jen přeposílá
+
+# bonus — nedosažitelný první server (192.0.2.1 je dokumentační adresa, RFC 5737)
+sudo cp /etc/resolv.conf /etc/resolv.conf.bak
+sudo nano /etc/resolv.conf
+| nameserver 192.0.2.1
+| nameserver 8.8.8.8
+time getent hosts www.seznam.cz          # sekundy místo milisekund
+sudo cp /etc/resolv.conf.bak /etc/resolv.conf
 `) + answers([
-        ["3.1.2 Proč není v resolv.conf 8.8.8.8", "<code>/etc/resolv.conf</code> je symlink na <code>stub-resolv.conf</code> a obsahuje jen <code>127.0.0.53</code> — lokální stub démona <code>systemd-resolved</code>. Programy posílají dotazy jemu, on má cache a teprve on se ptá skutečných serverů z <code>/etc/systemd/resolved.conf</code> (ty ukáže <code>resolvectl status</code> nebo <code>/run/systemd/resolve/resolv.conf</code>)."],
-        ["3.1.4 Pořadí zdrojů", "Na řádku <code>hosts:</code> je <code>files</code> před <code>dns</code> — nejdřív se hledá v <code>/etc/hosts</code>, a až když tam jméno není, ptá se systém DNS. Pokud je nainstalovaný <code>libnss-resolve</code>, je tam i modul <code>resolve</code>, který jde přímo na systemd-resolved."],
-        ["3.2.3 Porovnání souborů", "<code>/etc/resolv.conf</code> (stub) zůstává s <code>127.0.0.53</code> — aplikace se dál ptají lokálního stubu. <code>/run/systemd/resolve/resolv.conf</code> ukazuje skutečné nadřazené servery <code>8.8.8.8</code> a <code>1.1.1.1</code>. Druhý server se použije, když první neodpovídá; resolved pak přepne <code>Current DNS Server</code>."],
+        ["3.1.2 Kdo zapsal nameserver", "Na Klientovi jste server zapsali sami už v kapitole 5 a v kapitole 6 ho nechali. Klient nemá DHCP, takže soubor nikdo nepřepisuje — <code>/etc/resolv.conf</code> je obyčejný soubor a žádný démon ho nespravuje. (Kdo vidí <code>nameserver 127.0.0.53</code> a odkaz na <code>stub-resolv.conf</code>, nevrátil se po volitelné části kapitoly 6 od systemd-resolved k networking.)"],
+        ["3.1.3 Kdo odpovídá", "Řádek <code>SERVER: 8.8.8.8#53</code> — glibc i dig se ptají přímo serveru z <code>/etc/resolv.conf</code>. Klient sám žádnou DNS cache nemá."],
+        ["3.1.4 Pořadí zdrojů", "Na řádku <code>hosts:</code> je <code>files</code> před <code>dns</code> — nejdřív se hledá v <code>/etc/hosts</code>, a až když tam jméno není, ptá se systém DNS."],
+        ["3.2.2 Pořadí serverů", "Servery se zkoušejí v pořadí, v jakém jsou v souboru (nejvýš tři). Druhý se použije, jen když dotaz na první vyprší — proto dig v řádku SERVER ukazuje 8.8.8.8."],
+        ["3.2.3 Proč žádný restart", "<code>/etc/resolv.conf</code> čte při překladu přímo glibc (a dig, host, nslookup) — není tu žádný démon, který by se musel restartovat. Na Serveru by to tak jednoduché nebylo: rozhraní do školní sítě dostává adresu přes DHCP a dhclient při získání zápůjčky <code>/etc/resolv.conf</code> přepíše servery od DHCP serveru. Jak to obejít, uvidíte v kapitole 11."],
         ["3.3.2 Rozdíl getent × dig", "<code>getent hosts</code> jde přes <code>nsswitch.conf</code>: <code>files</code> najde záznam v <code>/etc/hosts</code> → 192.168.1.1. <code>dig @8.8.8.8</code> je čistě DNS dotaz na veřejný server, který obsah <code>/etc/hosts</code> Klienta nezná → odpověď NXDOMAIN (nebo jakákoli jiná adresa z internetu), nikdy 192.168.1.1. Ping a prohlížeč se chovají jako <code>getent</code>. Proto se lokální překlad testuje <code>getent hosts</code>, ne <code>dig</code> — a proto potřebuje škola vlastní DNS server, aby jména znaly všechny stroje bez úprav <code>/etc/hosts</code>."],
-        ["3.3.3 Bonus 127.0.0.53 × 127.0.0.54", "Stub <code>127.0.0.53</code> poskytuje plnou funkčnost resolveru včetně lokálních záznamů — systemd-resolved má výchozí <code>ReadEtcHosts=yes</code>, takže na něm uvidíte adresu z <code>/etc/hosts</code>. Stub <code>127.0.0.54</code> pracuje jako proxy bez lokálního zpracování a dotaz pošle dál na 8.8.8.8 — výsledek je stejný jako u <code>dig @8.8.8.8</code>. Zapište, co jste naměřili: rozhoduje skutečný výstup."]
+        ["3.3.3 Bonus — nedosažitelný server", "glibc se ptá serverů v pořadí ze souboru. Na 192.0.2.1 nikdo neodpoví, a tak čeká, až dotaz vyprší (výchozí timeout 5 s), a teprve pak se zeptá 8.8.8.8. Překlad nakonec funguje, ale trvá sekundy — proto má být na prvním místě vždy spolehlivý a blízký server. Zapište, co jste naměřili: rozhoduje skutečný výstup."]
       ])
     },
     {
@@ -1109,7 +1101,7 @@ dig @127.0.0.54 server.vyuka.cz +short   # proxy stub — jen přeposílá
         "<b>4.1.2</b> Zjisti poštovní servery domény <code>seznam.cz</code> a jejich priority.",
         "<b>4.1.3</b> Zjisti jméno k adrese <code>8.8.8.8</code> (reverzní dotaz).",
         "<b>4.2 Úkol B2 – nslookup</b> — <b>4.2.1</b> Přelož <code>www.seznam.cz</code> a zapiš, který server odpověděl.",
-        "<b>4.2.2</b> Polož stejný dotaz přímo serveru <code>8.8.8.8</code>.",
+        "<b>4.2.2</b> Polož stejný dotaz přímo serveru <code>1.1.1.1</code>.",
         "<b>4.3 Úkol B3 – dig a typy záznamů</b> — <b>4.3.1</b> Zjisti záznamy NS a SOA domény <code>seznam.cz</code>.",
         "<b>4.3.2</b> Najdi jméno, které má záznam CNAME (např. <code>www.microsoft.com</code>), a popiš řetězec odpovědí.",
         "<b>4.3.3</b> Zjisti záznamy TXT domény <code>seznam.cz</code> a jeden z nich vysvětli."
@@ -1127,14 +1119,14 @@ host 8.8.8.8
 
 # ===== B2 – nslookup =====
 nslookup www.seznam.cz
-| Server:         127.0.0.53
-| Address:        127.0.0.53#53
+| Server:         8.8.8.8
+| Address:        8.8.8.8#53
 | Non-authoritative answer:
 | Name:   www.seznam.cz
 | Address: 77.75.77.222
-nslookup www.seznam.cz 8.8.8.8
-| Server:         8.8.8.8
-| Address:        8.8.8.8#53
+nslookup www.seznam.cz 1.1.1.1
+| Server:         1.1.1.1
+| Address:        1.1.1.1#53
 | Non-authoritative answer: …
 nslookup -query=mx seznam.cz            # jiný typ záznamu
 
@@ -1153,7 +1145,7 @@ dig seznam.cz TXT +short
 | "v=spf1 …"
 `) + answers([
         ["4.1.2 MX a priority", "Záznam MX má číslo priority — <b>nižší číslo má přednost</b>. Pošta se doručuje nejdřív na server s nejnižší hodnotou, ostatní jsou záložní."],
-        ["4.2.1 Kdo odpověděl", "<code>Server: 127.0.0.53</code> — lokální stub systemd-resolved, ne přímo 8.8.8.8. Odpověď je <i>Non-authoritative</i>, protože ji nedal autoritativní server zóny <code>seznam.cz</code>, ale resolver (z cache nebo po vlastním dohledání)."],
+        ["4.2.1 Kdo odpověděl", "<code>Server: 8.8.8.8</code> — první server z <code>/etc/resolv.conf</code>. Odpověď je <i>Non-authoritative</i>, protože ji nedal autoritativní server zóny <code>seznam.cz</code>, ale resolver (z cache nebo po vlastním dohledání)."],
         ["4.3.1 SOA", "SOA (start of authority) říká: primární jmenný server zóny, e-mail správce (první tečka zastupuje @), <b>sériové číslo</b> zóny (zvyšuje se při každé změně — podle něj sekundární servery poznají novou verzi) a časovače refresh/retry/expire/minimum. S SOA budete pracovat v příští kapitole při psaní vlastní zóny."],
         ["4.3.2 CNAME", "Na <code>www.microsoft.com</code> nepřijde rovnou A, ale <b>alias</b> (CNAME) na jiné jméno sítě CDN; resolver ho sám dál sleduje, dokud nezíská záznam A. Ve výpisu ANSWER je tak celý řetězec CNAME → … → A. Konkrétní jména se mohou měnit."],
         ["4.3.3 TXT", "TXT nese libovolný text. Typicky <code>v=spf1 …</code> — seznam serverů, které smí odesílat poštu za doménu (SPF), nebo ověřovací řetězce služeb (např. <code>google-site-verification=…</code>)."]
@@ -1166,7 +1158,7 @@ dig seznam.cz TXT +short
         "<b>5.1 Úkol C1 – Rozbor odpovědi</b> — <b>5.1.1</b> Polož dotaz <code>dig www.seznam.cz</code> a v odpovědi označ: status, příznaky, počty záznamů v sekcích, TTL, server a dobu odpovědi.",
         "<b>5.1.2</b> Vysvětli význam příznaků <code>qr</code>, <code>rd</code>, <code>ra</code>.",
         "<b>5.2 Úkol C2 – Cache a TTL</b> — <b>5.2.1</b> Zopakuj stejný dotaz 2× po sobě a porovnej TTL a Query time.",
-        "<b>5.2.2</b> Ověř pomocí <code>resolvectl</code>, že odpověď přišla z cache, a pak cache obejdi.",
+        "<b>5.2.2</b> Polož stejný dotaz dvakrát serveru <code>1.1.1.1</code> a porovnej TTL s odpovědí od 8.8.8.8 — vysvětli, proč se liší.",
         "<b>5.3 Úkol C3 – Autoritativní odpověď</b> — <b>5.3.1</b> Zeptej se na <code>www.seznam.cz</code> přímo autoritativního serveru zóny <code>seznam.cz</code>.",
         "<b>5.3.2</b> Porovnej příznaky s odpovědí přes resolver.",
         "<b>5.4 Úkol C4 – Cesta od kořene</b> — <b>5.4.1</b> Projdi cestu dotazu na <code>www.seznam.cz</code> od kořenových serverů.",
@@ -1181,16 +1173,16 @@ dig www.seznam.cz
 | ;; ANSWER SECTION:
 | www.seznam.cz.   187   IN   A   77.75.77.222
 | ;; Query time: 32 msec
-| ;; SERVER: 127.0.0.53#53(127.0.0.53) (UDP)
+| ;; SERVER: 8.8.8.8#53(8.8.8.8) (UDP)
 
 # ===== C2 – cache a TTL =====
 dig www.seznam.cz +noall +answer +stats | grep -E 'IN|Query time'
 dig www.seznam.cz +noall +answer +stats | grep -E 'IN|Query time'
-# 2. dotaz: TTL menší, Query time ~0–1 ms → odpověď z cache
-resolvectl query www.seznam.cz           # poslední řádky: data z cache / ze sítě
-resolvectl query --cache=no www.seznam.cz
-resolvectl statistics                    # Cache → Hits / Misses
-sudo resolvectl flush-caches             # vyprázdnění cache resolved
+# 2. dotaz: TTL menší, Query time kratší → odpověď z cache resolveru 8.8.8.8
+# (Klient sám cache nemá)
+dig @1.1.1.1 www.seznam.cz +noall +answer
+dig @1.1.1.1 www.seznam.cz +noall +answer
+# jiný resolver = jiná cache = jiné zbývající TTL
 
 # ===== C3 – autoritativní odpověď =====
 dig seznam.cz NS +short                  # kdo je autoritativní
@@ -1205,7 +1197,7 @@ nslookup www.seznam.cz ans.seznam.cz     # chybí řádek "Non-authoritative ans
 # ===== C4 – cesta od kořene =====
 dig +trace www.seznam.cz
 | .            …  IN  NS  a.root-servers.net.      ← kořenové servery (od resolveru)
-| ;; Received … bytes from 127.0.0.53#53(127.0.0.53)
+| ;; Received … bytes from 8.8.8.8#53(8.8.8.8)
 | cz.          …  IN  NS  a.ns.nic.cz.             ← odkaz od kořene na TLD cz
 | ;; Received … bytes from 199.7.83.42#53(l.root-servers.net)
 | seznam.cz.   …  IN  NS  ans.seznam.cz.           ← odkaz od cz na seznam.cz
@@ -1221,7 +1213,7 @@ dig neexistuje-xyz.seznam.cz
 | seznam.cz.  …  IN  SOA  ans.seznam.cz. hostmaster.seznam.cz. …
 `) + answers([
         ["5.1.2 Příznaky qr, rd, ra", "<b>qr</b> — zpráva je odpověď (query response). <b>rd</b> — klient požádal o rekurzi (dig ji žádá standardně). <b>ra</b> — server rekurzi nabízí, je to rekurzivní resolver. Chybí <b>aa</b> → odpověď není autoritativní."],
-        ["5.2 Cache a TTL", "Při druhém dotazu je TTL nižší přesně o čas, který mezitím uplynul, a Query time klesne na 0–1 ms: odpověď přišla z cache systemd-resolved (nebo resolveru 8.8.8.8), ne z autoritativního serveru. <code>resolvectl statistics</code> ukáže přibývající <i>Cache Hits</i>. <code>--cache=no</code> vynutí dotaz do sítě. Po vypršení TTL se záznam musí získat znovu."],
+        ["5.2 Cache a TTL", "Při druhém dotazu je TTL nižší přibližně o čas, který mezitím uplynul, a Query time klesne: odpověď přišla z cache rekurzivního resolveru 8.8.8.8 — Klient s démonem networking vlastní cache nemá. Každý resolver má svou cache: 1.1.1.1 záznam získal v jinou chvíli, a proto má jiné zbývající TTL. (8.8.8.8 je navíc ve skutečnosti mnoho serverů za jednou adresou — anycast —, takže TTL může občas poskočit.) Po vypršení TTL se záznam musí získat znovu."],
         ["5.3.2 Autoritativní × přes resolver", "Odpověď od <code>ans.seznam.cz</code> má příznak <b>aa</b> a nemá <b>ra</b> — autoritativní server rekurzi neposkytuje, odpovídá jen za svou zónu. TTL je plné, tak jak je zapsané v zóně. Odpověď přes resolver má <b>ra</b> a nemá <b>aa</b>."],
         ["5.4.2 Cesta od kořene", "Pořadí ve výpisu: (1) seznam kořenových serverů <code>.</code> — dig si ho vyžádá od resolveru; (2) odpověď kořenového serveru (<code>x.root-servers.net</code>) = odkaz na NS zóny <code>cz.</code>; (3) odpověď serveru CZ.NIC (<code>x.ns.nic.cz</code>) = odkaz na NS zóny <code>seznam.cz.</code>; (4) odpověď autoritativního serveru Seznamu se záznamem A. Odpovídá krokům 3–8 animace — dig tu hraje roli rekurzivního resolveru."],
         ["5.5.1 NXDOMAIN", "Status <b>NXDOMAIN</b> = jméno neexistuje. Sekce ANSWER je prázdná a v AUTHORITY je záznam <b>SOA</b> zóny <code>seznam.cz</code> — dokazuje, kdo nad zónou „ručí“, a jeho hodnota (minimum/TTL) určuje, jak dlouho si resolver smí pamatovat i tuto zápornou odpověď (negativní cache)."]
@@ -1238,18 +1230,18 @@ dig neexistuje-xyz.seznam.cz
       extra: answers([
         ["6.1 Kořen a cache", "Resolver si ukládá do cache nejen konečné odpovědi, ale i odkazy (NS záznamy TLD a domén s dlouhým TTL). Servery zóny <code>cz.</code> zná po prvním dotazu ještě dlouho, takže další dotazy na <code>*.cz</code> začíná rovnou u nich. Kořen se ptá jen tehdy, když potřebný odkaz v cache nemá."],
         ["6.2 Autoritativní odpověď", "Má příznak <code>aa</code> (v nslookup chybí <i>Non-authoritative answer</i>). Posílá ji jen server, který spravuje danou zónu. Klient se ale ptá svého rekurzivního resolveru a ten příznak <code>aa</code> nenastavuje — autoritativní odpověď dostanete jen dotazem přímo na server zóny (<code>dig @ans.seznam.cz …</code>)."],
-        ["6.3 Hledání chyby", "1) <code>resolvectl status</code> — je nastaven a dostupný DNS server? 2) <code>getent hosts jméno</code> — jak jméno vidí systém, nehraje roli <code>/etc/hosts</code>? 3) <code>dig jméno</code> — status: NXDOMAIN (překlep, neexistující jméno), SERVFAIL (problém na cestě / DNSSEC), timeout (resolver nedostupný, firewall na portu 53). 4) <code>dig @8.8.8.8 jméno</code> — pomůže jiný server? Pak je problém v místním resolveru. 5) <code>dig @autoritativní_server jméno</code> — co tvrdí sama zóna."]
+        ["6.3 Hledání chyby", "1) <code>cat /etc/resolv.conf</code> — je nastaven DNS server a odpovídá (<code>ping</code> na jeho adresu)? 2) <code>getent hosts jméno</code> — jak jméno vidí systém, nehraje roli <code>/etc/hosts</code>? 3) <code>dig jméno</code> — status: NXDOMAIN (překlep, neexistující jméno), SERVFAIL (problém na cestě / DNSSEC), timeout (resolver nedostupný, firewall na portu 53). 4) <code>dig @8.8.8.8 jméno</code> — pomůže jiný server? Pak je problém v místním resolveru. 5) <code>dig @autoritativní_server jméno</code> — co tvrdí sama zóna."]
       ])
     }
   ];
 
-  var ARTIFACT_TEXT = "Protokol „DNS klient a DNS dotazy na Klientovi Školy X“ — screenshoty: ls -l /etc/resolv.conf a resolvectl status před změnou a po změně DNS serverů (8.8.8.8 a 1.1.1.1), řádek hosts: z nsswitch.conf, porovnání getent hosts × dig @8.8.8.8 pro server.vyuka.cz, dotazy na A/AAAA, MX, PTR, NS, SOA, CNAME a TXT, rozbor jedné odpovědi dig (status, příznaky, sekce, TTL, server), dvojí dotaz s klesajícím TTL, autoritativní odpověď s příznakem aa, výpis dig +trace s vyznačeným kořenovým, TLD a autoritativním serverem a odpověď NXDOMAIN. K tomu odpovědi na vysvětlovací úkoly a závěrečné otázky 6.1–6.3.";
+  var ARTIFACT_TEXT = "Protokol „DNS klient a DNS dotazy na Klientovi Školy X“ — screenshoty: ls -l a obsah /etc/resolv.conf před změnou a po změně DNS serverů (8.8.8.8 a 1.1.1.1), řádek hosts: z nsswitch.conf, porovnání getent hosts × dig @8.8.8.8 pro server.vyuka.cz, dotazy na A/AAAA, MX, PTR, NS, SOA, CNAME a TXT, rozbor jedné odpovědi dig (status, příznaky, sekce, TTL, server), dvojí dotaz s klesajícím TTL, autoritativní odpověď s příznakem aa, výpis dig +trace s vyznačeným kořenovým, TLD a autoritativním serverem a odpověď NXDOMAIN. K tomu odpovědi na vysvětlovací úkoly a závěrečné otázky 6.1–6.3.";
 
   var REFLECT = [
     "Jak byste spolužákovi pomocí animace vysvětlili rozdíl mezi rekurzivním a iterativním dotazem?",
     "Co vás ve výpisu dig +trace překvapilo — a kolik serverů se na jeden „obyčejný“ překlad jména podílelo?",
     "Proč podle vás škola potřebuje vlastní DNS server, když Klient může mít všechna jména v /etc/hosts?",
-    "Jak využijete dnešní nástroje (dig, getent, resolvectl) příští hodinu při ověřování vlastního DNS serveru Bind9?"
+    "Jak využijete dnešní nástroje (dig, getent, host) příští hodinu při ověřování vlastního DNS serveru Bind9?"
   ];
 
   var SOURCES = [
@@ -1264,10 +1256,8 @@ dig neexistuje-xyz.seznam.cz
     {title:"dig(1) — bind9-dnsutils (Debian 13)", url:"https://manpages.debian.org/trixie/bind9-dnsutils/dig.1.en.html", tag:"official", note:"+trace, +short, +norecurse, -x, @server, výchozí /etc/resolv.conf."},
     {title:"host(1) — bind9-dnsutils (Debian 13)", url:"https://manpages.debian.org/trixie/bind9-dnsutils/host.1.en.html", tag:"official", note:"Stručné dotazy, volba -t, reverzní dotaz."},
     {title:"nslookup(1) — bind9-dnsutils (Debian 13)", url:"https://manpages.debian.org/trixie/bind9-dnsutils/nslookup.1.en.html", tag:"official", note:"Interaktivní a neinteraktivní režim, -query=."},
-    {title:"systemd-resolved.service(8) — Debian 13", url:"https://manpages.debian.org/trixie/systemd-resolved/systemd-resolved.service.8.en.html", tag:"official", note:"Stub 127.0.0.53 a 127.0.0.54, režimy /etc/resolv.conf, cache, nss-resolve."},
-    {title:"resolved.conf(5) — Debian 13", url:"https://manpages.debian.org/trixie/systemd-resolved/resolved.conf.5.en.html", tag:"official", note:"DNS=, FallbackDNS=, Domains=, ReadEtcHosts=, Cache=."},
-    {title:"resolvectl(1) — Debian 13", url:"https://manpages.debian.org/trixie/systemd-resolved/resolvectl.1.en.html", tag:"official", note:"status, dns, query -t, --cache=no, statistics, flush-caches."},
-    {title:"nsswitch.conf(5), resolv.conf(5), getent(1) — man7.org", url:"https://man7.org/linux/man-pages/man5/nsswitch.conf.5.html", tag:"official", note:"Pořadí zdrojů překladu, nameserver/search, překlad jako aplikace."},
+    {title:"dhclient-script(8) — isc-dhcp-client (Debian 13)", url:"https://manpages.debian.org/trixie/isc-dhcp-client/dhclient-script.8.en.html", tag:"official", note:"Skript DHCP klienta přepisuje /etc/resolv.conf servery od DHCP."},
+    {title:"nsswitch.conf(5), resolv.conf(5), getent(1) — man7.org", url:"https://man7.org/linux/man-pages/man5/nsswitch.conf.5.html", tag:"official", note:"Pořadí zdrojů překladu, nameserver (max. 3, v uvedeném pořadí, timeout)/search, překlad jako aplikace."},
     {title:"Debian Reference, kap. 5 — Network setup (hostname resolution)", url:"https://www.debian.org/doc/manuals/debian-reference/ch05.en.html", tag:"official", note:"Překlad jmen v Debianu: /etc/hosts, nsswitch.conf, resolv.conf."},
     {title:"ŠVP SPŠ EI Ostrava, kap. 6.17", url:"#", tag:"doc", note:"Interní dokument školy — výstupy tematického celku."}
   ];
@@ -1275,7 +1265,7 @@ dig neexistuje-xyz.seznam.cz
   /* Komentáře ke krokům animace (obr. 2) — synchronizované s časem SVG (12 kroků × 3 s) */
   var VIDEO_STEPS = [
     ["Krok 1 · Aplikace potřebuje adresu", "Prohlížeč nebo ping zavolá getaddrinfo(). Podle /etc/nsswitch.conf se nejdřív hledá v /etc/hosts (files) — www.seznam.cz tam není, jde se do DNS."],
-    ["Krok 2 · Rekurzivní dotaz klienta", "Stub resolver (systemd-resolved, 127.0.0.53) nemá odpověď v cache. Pošle jeden dotaz s příznakem RD (recursion desired) svému rekurzivnímu resolveru 8.8.8.8 po UDP na port 53: „zjisti to za mě“."],
+    ["Krok 2 · Rekurzivní dotaz klienta", "Stub resolver v knihovně glibc vezme první server z /etc/resolv.conf a pošle mu jeden dotaz s příznakem RD (recursion desired) svému rekurzivnímu resolveru 8.8.8.8 po UDP na port 53: „zjisti to za mě“."],
     ["Krok 3 · Resolver začíná u kořene", "Ani resolver nemá odpověď ani žádný odkaz v cache. Zeptá se jednoho z kořenových serverů (adresy zná předem z root hints). Dotaz je iterativní — bez RD."],
     ["Krok 4 · Kořen odkazuje na TLD cz", "Kořenový server www.seznam.cz nezná, zná jen všechny TLD. Odpoví odkazem (referral): prázdná ANSWER, v AUTHORITY NS servery zóny cz. a v ADDITIONAL jejich adresy (glue)."],
     ["Krok 5 · Dotaz na server domény cz", "Resolver položí stejnou otázku serveru CZ.NIC, např. a.ns.nic.cz."],
@@ -1283,7 +1273,7 @@ dig neexistuje-xyz.seznam.cz
     ["Krok 7 · Dotaz na autoritativní server", "Resolver se zeptá serveru, který spravuje zónu seznam.cz — ten má data „z první ruky“."],
     ["Krok 8 · Autoritativní odpověď", "ans.seznam.cz odpoví se statusem NOERROR a příznakem aa (authoritative answer): www.seznam.cz. IN A 77.75.77.222 a TTL, jak dlouho smí záznam zůstat v cache."],
     ["Krok 9 · Odpověď klientovi", "Resolver uloží záznam (i odkazy na cz a seznam.cz) do cache a pošle odpověď klientovi s příznaky qr rd ra — bez aa. Proto nslookup hlásí „Non-authoritative answer“."],
-    ["Krok 10 · Klient se připojí", "systemd-resolved si odpověď také uloží do cache a předá ji aplikaci. Teprve teď se prohlížeč začne připojovat k IP adrese 77.75.77.222."],
+    ["Krok 10 · Klient se připojí", "glibc předá adresu aplikaci (vlastní cache nemá — příští dotaz půjde znovu na 8.8.8.8). Teprve teď se prohlížeč začne připojovat k IP adrese 77.75.77.222."],
     ["Krok 11 · Další dotaz z cache", "Zeptá-li se kdokoli znovu dřív, než vyprší TTL, resolver odpoví hned z cache — kroky 3 až 8 se vůbec nekonají. TTL v odpovědi mezitím klesá."],
     ["Krok 12 · Shrnutí", "Klient poslal jeden rekurzivní dotaz, resolver za něj udělal tři iterativní (kořen → cz → seznam.cz). Ověříte si to příkazem dig +trace www.seznam.cz."]
   ];

@@ -4,7 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>6 Konfigurace síťových rozhraní démony · Operační systém Linux</title>
-<meta name="description" content="Trvalé nastavení sítě dvěma vzájemně se vylučujícími démony — networking/ifupdown (/etc/network/interfaces) a systemd-networkd + systemd-resolved (.network soubory, resolved.conf) — vč. trvalého IP forwardingu a NAT přes sysctl.d a nftables.service. Kapitola 6, 4 vyučovací hodiny.">
+<meta name="description" content="Trvalé nastavení sítě démonem networking (/etc/network/interfaces) — standard Školy X — vč. trvalého IP forwardingu a NAT přes sysctl.d a nftables.service. Výklad i volitelná praktická část se systemd-networkd + systemd-resolved a návratem k networking. Kapitola 6, 4 vyučovací hodiny.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
@@ -18,6 +18,9 @@
    statický obsah (tabulky + 1 nový SVG diagram "bootovací tok"). Žádná nová
    CSS keyframe není potřeba — nový diagram je svislý (systemd → větev →
    soubor → jádro), takže vystačí s existující flowMoveDown z kapitol 4-5.
+   Doplněk 2026-10: volitelné ACT fáze (phase.optional) — čárkovaný rámeček,
+   štítek „Volitelné“, úvodní blok OPTIONAL_INTRO; do ukazatele postupu se
+   počítají jen povinné kroky. Standardem Školy X je démon networking.
    ========================================================================= */
 :root{
   --bg:#FFFFFF;
@@ -249,6 +252,15 @@ details.solution[open] summary::before{content:"▾";}
 details.solution .solution-body{padding:.15rem 1.05rem 1.05rem;}
 details.solution .solution-body pre.cmdblock{margin-top:.6rem;}
 
+/* Volitelné fáze ACT (doplněk kap. 6) — vizuálně odlišené, nepočítají se do povinného postupu */
+.act-phase.optional{border-style:dashed; border-color:var(--electric-deep);}
+.act-phase.optional .act-phase-head{background:var(--electric-tint);}
+.act-phase.optional .act-phase-head .ap-num{background:var(--electric-deep);}
+.opt-badge{margin-left:auto; flex:none; font-size:.68rem; font-weight:700; text-transform:uppercase; letter-spacing:.04em; color:var(--electric-deep); background:#fff; border:1px solid var(--electric-deep); border-radius:999px; padding:.15rem .55rem; white-space:nowrap;}
+.optional-intro{margin:2rem 0 1rem; padding:1rem 1.2rem; border-radius:var(--radius); background:var(--electric-tint); border:1px solid var(--electric); font-size:.9rem; color:var(--ink-soft);}
+.optional-intro h3{margin:0 0 .45rem; font-size:1.02rem; color:var(--robot-deep);}
+.optional-intro p{margin:0;}
+
 /* Hodnocení — rubrika */
 .rubric-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1.1rem; margin:1.2rem 0 1.6rem;}
 .rubric-card{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.1rem 1.3rem;}
@@ -328,10 +340,13 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
       <ul class="gq-list" id="gq-list"></ul>
 
       <h3>Dvě cesty k trvalému nastavení</h3>
+      <div class="callout">
+        <p style="margin-bottom:0;"><b>Ve Škole X jedeme standardně přes démona networking.</b> Je jednodušší hlavně v oblasti resolveru: DNS servery jsou přímo v obyčejném souboru <code>/etc/resolv.conf</code> a systém se ptá rovnou jich — bez mezičlánku a bez cache, kterou by bylo potřeba vysvětlovat. Na networking stavějí i další kapitoly (IPv6, DNS, BIND). systemd-networkd se systemd-resolved poznáte v teorii a v Řešení si je můžete vyzkoušet jako <b>volitelnou část</b>, na jejímž konci se k networking vrátíte.</p>
+      </div>
       <p class="lede" style="margin-bottom:.9rem;">Obě cesty dělají totéž (nastaví adresu, bránu, DNS), ale úplně jinými soubory a démony — nikdy je nemíchejte na jednom rozhraní.</p>
       <div style="overflow-x:auto;">
         <table class="src-table">
-          <thead><tr><th>Vrstva</th><th>Klasicky — démon networking</th><th>Moderně — systemd-networkd</th></tr></thead>
+          <thead><tr><th>Vrstva</th><th>Standard Školy X — démon networking</th><th>Alternativa — systemd-networkd (volitelné)</th></tr></thead>
           <tbody>
             <tr><td><b>Konfigurační soubor</b></td><td><code>/etc/network/interfaces</code></td><td><code>/etc/systemd/network/*.network</code> + <code>/etc/systemd/resolved.conf</code></td></tr>
             <tr><td><b>Kdo soubor čte při startu</b></td><td>démon <code>networking</code> (skripty ifup/ifdown)</td><td><code>systemd-networkd</code> + <code>systemd-resolved</code></td></tr>
@@ -363,6 +378,13 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
             <tr><td><code>/etc/nftables.conf</code> + <code>nftables.service</code></td><td><b>oba</b> — nezávislé na volbě démona</td><td>trvalé NAT/masquerade pravidlo</td></tr>
           </tbody>
         </table>
+      </div>
+
+      <div class="callout">
+        <p><b>Co se mění při přechodu na systemd-networkd (volitelná část):</b> při přechodu se na soubory <code>/etc/sysctl.d/99-ip-forward.conf</code> a <code>/etc/nftables.conf</code> nesahá. Přechod z networking na systemd-networkd mění jen to, <b>kdo nastavuje adresy, bránu a DNS</b>. Forwarding a NAT běží dál, protože na tom, který démon spravuje karty, nezávisí: forwarding při startu načte <code>systemd-sysctl.service</code>, NAT pravidla načte <code>nftables.service</code>. Pravidlo <code>oifname "enp0s3" masquerade</code> taky platí dál, protože se názvy karet nemění.</p>
+        <ul>
+          <li>systemd-networkd hodnotu forwardingu v jádře nemění, dokud mu to výslovně nenařídíte volbou <code>IPv4Forwarding=</code> nebo <code>IPMasquerade=</code> v .network souboru. To v této kapitole neděláme — forwarding řídí jen <code>/etc/sysctl.d/</code>.</li>
+        </ul>
       </div>
 
       <h3>Bootovací tok — kdo co čte a kdy</h3>
@@ -450,6 +472,143 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
         <figcaption>Obr. 1 — Po startu spustí systemd cílovou jednotku, která nahodí buď démona networking (čte /etc/network/interfaces), nebo systemd-networkd spolu se systemd-resolved (čtou .network soubory a resolved.conf) — nikdy oba zároveň. Výsledek v jádře je stejný: adresa, brána, DNS, IP forwarding a NAT ruleset naskočí samy při každém restartu.</figcaption>
       </figure>
 
+      <h3>Co přesně dělá systemd-networkd</h3>
+      <p class="lede" style="margin-bottom:.9rem;">systemd-networkd je systémová služba (démon), která sleduje síťová zařízení: jakmile se karta v systému objeví (při startu nebo po připojení), najde k ní konfigurační soubor a nastaví ji. Neběží jen „jednou při startu“, ale pořád — mimo jiné proto, že jako DHCP klient musí udržovat zápůjčku adresy.</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Co dělá</th><th>Jak přesně</th></tr></thead>
+          <tbody>
+            <tr><td><b>Hledá konfiguraci</b></td><td>Čte soubory <code>*.network</code> z <code>/etc/systemd/network/</code> (a ze systémových adresářů pod <code>/run</code> a <code>/usr/lib</code>; soubory v <code>/etc</code> mají nejvyšší prioritu).</td></tr>
+            <tr><td><b>Přiřadí soubor ke kartě</b></td><td>Podle sekce <code>[Match]</code>, typicky <code>Name=enp0s3</code>. Soubory se procházejí abecedně a použije se <b>první</b>, který na kartu pasuje — ostatní se ignorují, i kdyby pasovaly taky. Číslo na začátku názvu (<code>10-</code>, <code>20-</code>) proto určuje pořadí; zbytek názvu je jen popisek pro člověka. <code>20-nat.network</code> neznamená, že by soubor zapínal NAT — „nat“ je jen typ karty ve VMware z kapitoly 2.</td></tr>
+            <tr><td><b>Nastaví adresu a trasy</b></td><td>Podle sekce <code>[Network]</code>: staticky přes <code>Address=</code> a <code>Gateway=</code>, nebo <code>DHCP=yes</code> — DHCP klienta má networkd v sobě, <code>dhclient</code> už nepotřebuje. Při nahození karty nejdřív smaže adresy a trasy, které na ní zůstaly z dřívějška, takže tu nenastane chyba „Address already assigned“ jako u networking.</td></tr>
+            <tr><td><b>Předá DNS dál</b></td><td>DNS servery jednotlivých karet (z <code>DNS=</code> v .network souboru nebo z DHCP) sám nepoužívá — předá je démonovi <b>systemd-resolved</b>, který podle nich vyřizuje dotazy.</td></tr>
+            <tr><td><b>Forwarding a NAT nechá být</b></td><td>Bez volby <code>IPv4Forwarding=</code> nebo <code>IPMasquerade=</code> v .network souboru hodnotu forwardingu v jádře nemění. Platí tedy to, co nastavil <code>/etc/sysctl.d/</code>, a NAT dál dělá nftables.</td></tr>
+            <tr><td><b>Stav a diagnostika</b></td><td><code>networkctl</code> (seznam karet a jejich stav), <code>networkctl status enp0s3</code> (detail jedné karty).</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h3>Co přesně dělá systemd-resolved — jak funguje resolver</h3>
+      <p class="lede" style="margin-bottom:.9rem;"><b>Resolver</b> je část systému, která převádí jméno (www.seznam.cz) na IP adresu. systemd-resolved je místní <b>stub resolver</b>: sám žádné domény nespravuje a nehledá odpovědi od kořenových DNS serverů. Přijme dotaz od programu, přepošle ho skutečnému DNS serveru, odpověď vrátí a uloží si ji do <b>cache</b> — další stejný dotaz už vyřídí z paměti. Programy s ním mluví jako s obyčejným DNS serverem na adrese <code>127.0.0.53</code>, port 53, na loopbacku.</p>
+      <figure class="svg-figure">
+        <svg viewBox="0 0 900 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgdnstitle svgdnsdesc">
+          <title id="svgdnstitle">Cesta DNS dotazu se systemd-resolved</title>
+          <desc id="svgdnsdesc">Program se ptá knihovny glibc. Ta podle /etc/nsswitch.conf nejdřív prohledá /etc/hosts, a když jméno nenajde, pošle DNS dotaz na adresu 127.0.0.53 uvedenou v /etc/resolv.conf. Tam poslouchá systemd-resolved, který odpoví z cache, nebo dotaz přepošle skutečnému DNS serveru. Skutečné servery zná od systemd-networkd (DNS jednotlivých karet z DHCP nebo .network souborů) a z /etc/systemd/resolved.conf.</desc>
+
+          <!-- Boxy nejdřív -->
+          <rect x="225" y="26" width="160" height="56" rx="12" fill="#F2F6F8" stroke="#47657D" stroke-width="1.6"/>
+          <text x="305" y="50" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2E38">/etc/hosts</text>
+          <text x="305" y="68" text-anchor="middle" font-size="9" fill="#54666F">server, klient …</text>
+
+          <rect x="15" y="150" width="140" height="86" rx="14" fill="#F2F6F8" stroke="#47657D" stroke-width="2"/>
+          <text x="85" y="180" text-anchor="middle" font-size="12.5" font-weight="700" fill="#1E2E38">Program</text>
+          <text x="85" y="200" text-anchor="middle" font-size="10" fill="#54666F">ping</text>
+          <text x="85" y="216" text-anchor="middle" font-size="10" fill="#54666F">www.seznam.cz</text>
+
+          <rect x="225" y="150" width="160" height="86" rx="14" fill="#EAF0F3" stroke="#2E4657" stroke-width="2"/>
+          <text x="305" y="176" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">glibc (NSS)</text>
+          <text x="305" y="196" text-anchor="middle" font-size="9.5" fill="#54666F">/etc/nsswitch.conf</text>
+          <text x="305" y="214" text-anchor="middle" font-size="9.5" fill="#54666F">hosts: files dns</text>
+
+          <rect x="455" y="140" width="190" height="106" rx="16" fill="#FAFBE6" stroke="#DBF02A" stroke-width="2.4"/>
+          <text x="550" y="166" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">systemd-resolved</text>
+          <text x="550" y="186" text-anchor="middle" font-size="10.5" font-weight="700" fill="#71801A">127.0.0.53:53</text>
+          <text x="550" y="205" text-anchor="middle" font-size="9.5" fill="#54666F">cache · LLMNR</text>
+          <text x="550" y="222" text-anchor="middle" font-size="9.5" fill="#54666F">výběr karty a serveru</text>
+
+          <rect x="715" y="150" width="170" height="86" rx="14" fill="#F2F6F8" stroke="#47657D" stroke-width="2"/>
+          <text x="800" y="176" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">DNS server</text>
+          <text x="800" y="196" text-anchor="middle" font-size="10" fill="#54666F">např. 8.8.8.8</text>
+          <text x="800" y="214" text-anchor="middle" font-size="9.5" fill="#8698A1">nebo z DHCP</text>
+
+          <rect x="350" y="320" width="190" height="62" rx="12" fill="#F2F6F8" stroke="#71801A" stroke-width="1.6"/>
+          <text x="445" y="344" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2E38">systemd-networkd</text>
+          <text x="445" y="362" text-anchor="middle" font-size="9" fill="#54666F">DNS karet z DHCP / .network</text>
+
+          <rect x="570" y="320" width="200" height="62" rx="12" fill="#F2F6F8" stroke="#71801A" stroke-width="1.6"/>
+          <text x="670" y="344" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">/etc/systemd/resolved.conf</text>
+          <text x="670" y="362" text-anchor="middle" font-size="9" fill="#54666F">DNS= (globální server)</text>
+
+          <!-- Šipky -->
+          <path d="M155 193 L219 193" stroke="#47657D" stroke-width="2" fill="none"/>
+          <path d="M213 187 L221 193 L213 199" stroke="#47657D" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle class="flow-dot right" cx="157" cy="193" r="4.5" fill="#47657D"/>
+
+          <path d="M305 150 L305 88" stroke="#47657D" stroke-width="2" fill="none"/>
+          <path d="M299 94 L305 86 L311 94" stroke="#47657D" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle class="flow-dot" cx="305" cy="134" r="4.5" fill="#47657D"/>
+
+          <path d="M385 193 L449 193" stroke="#47657D" stroke-width="2" fill="none"/>
+          <path d="M443 187 L451 193 L443 199" stroke="#47657D" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle class="flow-dot right" cx="387" cy="193" r="4.5" fill="#47657D" style="animation-delay:.4s"/>
+
+          <path d="M645 193 L709 193" stroke="#71801A" stroke-width="2" fill="none"/>
+          <path d="M703 187 L711 193 L703 199" stroke="#71801A" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+          <circle class="flow-dot right" cx="647" cy="193" r="4.5" fill="#71801A" style="animation-delay:.8s"/>
+
+          <path d="M445 320 L519 249" stroke="#71801A" stroke-width="1.6" fill="none" stroke-dasharray="4 3"/>
+          <path d="M510 251 L520 248 L517 258" stroke="#71801A" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+
+          <path d="M670 320 L581 249" stroke="#71801A" stroke-width="1.6" fill="none" stroke-dasharray="4 3"/>
+          <path d="M590 250 L580 248 L584 258" stroke="#71801A" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+
+          <!-- Čísla kroků (malé odznaky nad šipkami) -->
+          <circle cx="188" cy="172" r="9" fill="#2E4657"/>
+          <text x="188" y="176" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF">1</text>
+          <circle cx="324" cy="118" r="9" fill="#2E4657"/>
+          <text x="324" y="122" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF">2</text>
+          <circle cx="418" cy="172" r="9" fill="#2E4657"/>
+          <text x="418" y="176" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF">3</text>
+          <circle cx="678" cy="172" r="9" fill="#71801A"/>
+          <text x="678" y="176" text-anchor="middle" font-size="10" font-weight="700" fill="#FFFFFF">4</text>
+
+          <!-- Legenda ve volném prostoru pod diagramem -->
+          <text x="450" y="416" text-anchor="middle" font-size="10" fill="#54666F">1 program chce IP adresu jména · 2 glibc se podle nsswitch.conf nejdřív podívá do /etc/hosts</text>
+          <text x="450" y="434" text-anchor="middle" font-size="10" fill="#54666F">3 nenajde-li jméno, pošle DNS dotaz na 127.0.0.53 (adresa z /etc/resolv.conf)</text>
+          <text x="450" y="452" text-anchor="middle" font-size="10" fill="#54666F">4 resolved odpoví z cache, nebo dotaz přepošle skutečnému serveru, který zná od networkd / z resolved.conf</text>
+        </svg>
+        <figcaption>Obr. 2 — Cesta DNS dotazu se systemd-resolved. V <code>/etc/resolv.conf</code> je jen místní adresa 127.0.0.53; skutečné DNS servery resolved zná od systemd-networkd (DNS jednotlivých karet z DHCP nebo .network souborů) a z <code>/etc/systemd/resolved.conf</code>.</figcaption>
+      </figure>
+
+      <h4>Jak číst /etc/resolv.conf se systemd-resolved</h4>
+      <p class="lede" style="margin-bottom:.8rem;"><code>/etc/resolv.conf</code> je se systemd-resolved symbolický odkaz na <code>/run/systemd/resolve/stub-resolv.conf</code>. Ten soubor udržuje resolved a vypadá takto:</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Řádek</th><th>Význam</th></tr></thead>
+          <tbody>
+            <tr><td><code>nameserver 127.0.0.53</code></td><td>Adresa místního stub resolveru (systemd-resolved) na loopbacku. Je tu <b>vždy</b>, ať jsou skutečné DNS servery jakékoli — není to „lokální DNS server s vlastními zónami“, jen vstupní dveře do resolved. (Resolved poslouchá ještě na 127.0.0.54 v jednodušším „proxy“ režimu bez LLMNR a bez ověřování DNSSEC; v této kapitole ho nepoužíváme.)</td></tr>
+            <tr><td><code>options edns0</code></td><td>Zapíná EDNS0 — rozšíření DNS protokolu (RFC 2671), které mimo jiné umožní delší odpovědi.</td></tr>
+            <tr><td><code>options trust-ad</code></td><td>glibc nastaví v dotazu příznak AD (ověřená data) a ponechá ho v odpovědi; bez této volby by ho z odpovědi vždy odstranil. Ověření (DNSSEC) má na starosti resolved, ne každý program zvlášť.</td></tr>
+            <tr><td><code>search .</code></td><td>Seznam vyhledávacích domén obsahuje jen kořenovou doménu (tečku) — resolved tak dává najevo, že žádnou vyhledávací doménu nastavenou nemá. Ke krátkému jménu se tedy nic nepřipojuje.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h4>Jak číst výstup resolvectl status</h4>
+      <p class="lede" style="margin-bottom:.8rem;">Skutečné DNS servery v <code>/etc/resolv.conf</code> nenajdete — ukáže je až <code>resolvectl status</code> (nebo soubor <code>/run/systemd/resolve/resolv.conf</code>). Ukázka ze Serveru:</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Řádek výstupu</th><th>Význam</th></tr></thead>
+          <tbody>
+            <tr><td><code>resolv.conf mode: stub</code></td><td><code>/etc/resolv.conf</code> ukazuje na stub soubor se 127.0.0.53 — správný stav pro systemd-resolved.</td></tr>
+            <tr><td><code>Link 2 (enp0s3)</code><br><code>DNS Servers: …</code></td><td>Skutečné DNS servery karty do školní sítě. Na Serveru přišly přes DHCP a předal je systemd-networkd. Sem resolved posílá dotazy.</td></tr>
+            <tr><td><code>Default Route: yes</code></td><td>Přes tuto kartu jdou dotazy na všechny domény, které nemají vlastní pravidlo (tzv. směrovací doménu). Když má Default Route víc karet, dotaz jde na servery všech a použije se první úspěšná odpověď.</td></tr>
+            <tr><td><code>Link 3 (enp0s8)</code><br><code>Default Route: no</code></td><td>Intranetová karta Serveru bez DNS serverů — DNS dotazy přes ni nejdou. Správně: intranet internetová jména nepřekládá.</td></tr>
+            <tr><td><code>Global</code><br><code>DNS Servers: 8.8.8.8</code></td><td>Na Klientovi: globální server z <code>/etc/systemd/resolved.conf</code> (<code>DNS=8.8.8.8</code>). Klient nemá DHCP, proto ho zadáváte ručně.</td></tr>
+            <tr><td><code>+LLMNR</code></td><td>Jednoslovná jména (např. <code>klient</code>) umí resolved hledat i multicastem v lokální síti, bez DNS serveru. <code>/etc/hosts</code> má ale přednost — v <code>nsswitch.conf</code> je <code>files</code> před <code>dns</code>.</td></tr>
+            <tr><td><code>DNSSEC=no/unsupported</code></td><td>Odpovědi se kryptograficky neověřují — v této instalaci je ověřování vypnuté.</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div class="callout">
+        <p><b>resolvectl mluví s resolved přes D-Bus.</b> Hned po instalaci balíčku <code>systemd-resolved</code> se může stát, že služba běží (<code>systemctl status</code> ukazuje <code>active (running)</code>), ale <code>resolvectl status</code> skončí po 25 s chybou:</p>
+        <ul>
+          <li><code>Failed to activate service 'org.freedesktop.resolve1': timed out</code></li>
+          <li>Řešení: <code>systemctl restart systemd-resolved</code> (nebo restart celého stroje). Proto je restart služby ve volitelné části zadání jako samostatný krok.</li>
+        </ul>
+      </div>
+
       <h3>Přehled příkazů pro dnešní zadání</h3>
       <p class="lede" style="margin-bottom:.8rem;">Rychlá orientační reference — podrobné použití si vyzkoušíte v části Řešení.</p>
       <div style="overflow-x:auto;">
@@ -480,7 +639,7 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
     <section id="reseni">
       <span class="eyebrow">Act <span class="phase-en">· Jednání</span></span>
       <h2>Návrh a realizace řešení</h2>
-      <p class="lede">Pět fází na 4 vyučovací hodiny: Server přes networking → Server NAT a Klient přes networking → restart a ověření Fáze A → Server na systemd-networkd/resolved → Klient na systemd-networkd/resolved a závěrečné ověření. Pracujte na <b>Serveru i Klientovi</b> ze stejné sítě jako v kapitole 5; přesné názvy rozhraní si ověřte příkazem <code>ip link show</code> — v ukázkách používáme <code>enp0s3</code> (NAT/školní síť) a <code>enp0s8</code> (intranet) jen jako příklad.</p>
+      <p class="lede"><b>Povinná část</b> (fáze 1–3, standard Školy X): Server přes networking → Server NAT a Klient přes networking → restart a ověření. Zbytek ze 4 vyučovacích hodin připadá na teorii v části Zkoumání. <b>Volitelná část</b> (fáze 4–6) je pro rychlejší týmy: přechod na systemd-networkd a systemd-resolved a na konci návrat k networking. Pracujte na <b>Serveru i Klientovi</b> ze stejné sítě jako v kapitole 5 a začněte restartem obou strojů; přesné názvy rozhraní si ověřte příkazem <code>ip link show</code> — v ukázkách používáme <code>enp0s3</code> (NAT/školní síť) a <code>enp0s8</code> (intranet) jen jako příklad.</p>
       <div id="act-phases"></div>
       <div class="progress-row">
         <div class="progress-track"><span id="act-bar"></span></div>
@@ -507,7 +666,7 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
           <ul class="level-list">
             <li><b>Začínající</b> — neumí popsat rozdíl mezi runtime a trvalým nastavením sítě.</li>
             <li><b>Rozvíjející se</b> — zná oba démony jménem, ale plete si, který soubor patří ke kterému.</li>
-            <li><b>Očekávaná úroveň</b> — jasně vysvětlí, proč networking a systemd-networkd nesmí běžet zároveň, a umí popsat cestu systemd (PID 1) → démon → konfigurační soubor → jádro.</li>
+            <li><b>Očekávaná úroveň</b> — jasně vysvětlí, proč networking a systemd-networkd nesmí běžet zároveň, a umí popsat cestu systemd (PID 1) → démon → konfigurační soubor → jádro i cestu DNS dotazu přes stub resolver 127.0.0.53.</li>
             <li><b>Nad rámec</b> — zdůvodní, proč IP forwarding a NAT ruleset zůstávají funkční nezávisle na tom, který ze dvou démonů právě spravuje adresy.</li>
           </ul>
         </div>
@@ -516,8 +675,8 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
           <ul class="level-list">
             <li><b>Začínající</b> — trvalé nastavení nefunguje, po restartu síť nefunguje ani jedním způsobem.</li>
             <li><b>Rozvíjející se</b> — funguje jen jeden ze dvou démonů, přechod mezi nimi je neúplný nebo dochází ke konfliktu.</li>
-            <li><b>Očekávaná úroveň</b> — obě metody (networking i systemd-networkd/resolved) jsou funkční, restart nic nerozbije v žádné z nich.</li>
-            <li><b>Nad rámec</b> — přechod mezi metodami proveden čistě (starý démon vždy explicitně zastaven a zakázán před spuštěním nového), žádné zbytky ani konflikty.</li>
+            <li><b>Očekávaná úroveň</b> — síť přes démona networking (adresy, brána, DNS, forwarding, NAT) funguje na obou strojích a restart nic nerozbije.</li>
+            <li><b>Nad rámec</b> — navíc zvládne volitelnou část: přechod na systemd-networkd/resolved i čistý návrat k networking (starý démon vždy zakázán před zapnutím nového), bez zbytků a konfliktů.</li>
           </ul>
         </div>
         <div class="rubric-card">
@@ -548,13 +707,14 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
         <li><input type="checkbox" id="ev-3"><label for="ev-3">Umím nastavit trvalý IP forwarding přes soubor v /etc/sysctl.d/.</label></li>
         <li><input type="checkbox" id="ev-4"><label for="ev-4">Umím uložit trvalé NAT/masquerade pravidlo do /etc/nftables.conf a povolit démona nftables.</label></li>
         <li><input type="checkbox" id="ev-5"><label for="ev-5">Umím vysvětlit, proč nesmí networking a systemd-networkd běžet současně, a umím jeden z nich čistě zastavit a zakázat.</label></li>
-        <li><input type="checkbox" id="ev-6"><label for="ev-6">Umím vytvořit .network soubor pro systemd-networkd se statickou i DHCP adresou.</label></li>
-        <li><input type="checkbox" id="ev-7"><label for="ev-7">Umím nastavit systemd-resolved (resolved.conf, symlink /etc/resolv.conf) a ověřit ho příkazem resolvectl.</label></li>
+        <li><input type="checkbox" id="ev-6"><label for="ev-6">(Volitelná část) Umím vytvořit .network soubor pro systemd-networkd se statickou i DHCP adresou.</label></li>
+        <li><input type="checkbox" id="ev-7"><label for="ev-7">(Volitelná část) Umím nastavit systemd-resolved (resolved.conf, symlink /etc/resolv.conf), ověřit ho příkazem resolvectl a vrátit se k networking.</label></li>
         <li><input type="checkbox" id="ev-8"><label for="ev-8">Umím po restartu ověřit, že celá síť (adresa, brána, DNS, forwarding, NAT) naskočila sama bez ručního zásahu.</label></li>
+        <li><input type="checkbox" id="ev-9"><label for="ev-9">Umím vysvětlit, co znamená nameserver 127.0.0.53, jak systemd-resolved vyřizuje dotazy a kde najdu skutečné DNS servery (resolvectl status).</label></li>
       </ul>
       <div class="progress-row">
         <div class="progress-track"><span id="eval-bar"></span></div>
-        <div class="progress-label" id="eval-label">0 / 8 zvládnuto</div>
+        <div class="progress-label" id="eval-label">0 / 9 zvládnuto</div>
       </div>
     </section>
 
@@ -603,8 +763,8 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
 
   var ENGAGE = {
     bigIdea: "Příkazy <b>ip</b>, <b>nft</b> a <b>sysctl -w</b> mění jen běžící stav jádra — po restartu zmizí. Trvalé nastavení čte až <b>démon</b> z konfiguračního souboru při startu systému, a existují dva vzájemně se vylučující mechanismy (<b>networking</b> vs. <b>systemd-networkd</b>): nikdy nesmí běžet oba zároveň.",
-    eq: "Jak nastavit přesně stejnou funkční síť z kapitoly 5 tak, aby restart nic nerozbil — dvěma vzájemně neslučitelnými způsoby, a co se stane, když omylem necháte běžet oba?",
-    challenge: "Zopakujte síť z kapitoly 5 (<b>Server</b> = router s NAT mezi školní sítí a intranetem, <b>Klient</b> se statickou adresou) — tentokrát trvale. Nejdřív přes klasického démona <b>networking</b> (<code>/etc/network/interfaces</code>), pak přejděte na <b>systemd-networkd</b> + <b>systemd-resolved</b>. Po obou přechodech restartujte Server i Klienta a ověřte, že ping/přístup na <b>www.seznam.cz</b> funguje bez jediného ručního zásahu."
+    eq: "Jak nastavit přesně stejnou funkční síť z kapitoly 5 tak, aby restart nic nerozbil — a proč nesmí běžet dva síťoví démoni zároveň?",
+    challenge: "Zopakujte síť z kapitoly 5 (<b>Server</b> = router s NAT mezi školní sítí a intranetem, <b>Klient</b> se statickou adresou) — tentokrát trvale, přes démona <b>networking</b> (<code>/etc/network/interfaces</code>), který je standardem Školy X. Restartujte Server i Klienta a ověřte, že ping/přístup na <b>www.seznam.cz</b> funguje bez jediného ručního zásahu. <b>Volitelně</b> si vyzkoušejte druhý způsob — <b>systemd-networkd</b> + <b>systemd-resolved</b> — a pak se vraťte zpět k networking."
   };
 
   var INVESTIGATE = {
@@ -613,7 +773,8 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
       "Proč nesmí být démoni networking a systemd-networkd aktivní současně, a co přesně se stane, když omylem jsou?",
       "Jak stanzy auto/allow-hotplug a iface v /etc/network/interfaces řídí, co udělá skript ifup při startu?",
       "Jak .network soubor u systemd-networkd popisuje totéž nastavení strukturovaně přes sekce [Match]/[Network]/[Address]?",
-      "Proč se u systemd-resolved mění /etc/resolv.conf na symbolický odkaz, a kam přesně ukazuje?"
+      "Proč se u systemd-resolved mění /etc/resolv.conf na symbolický odkaz, a kam přesně ukazuje?",
+      "Co se stane mezi tím, než napíšete ping www.seznam.cz, a okamžikem, kdy program zná IP adresu — kdo se koho ptá a kde se berou skutečné DNS servery?"
     ],
     resources: [
       {
@@ -637,15 +798,16 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
         tag: "official",
         items: [
           "Syntaxe sekcí [Match] (např. <code>Name=</code>), [Network] (<code>DHCP=</code>, <code>Address=</code>, <code>Gateway=</code>, <code>DNS=</code>) a [Address] v .network souborech, umístění v /etc/systemd/network/.",
-          "<a href='https://manpages.debian.org/bookworm/systemd/systemd.network.5.en.html' target='_blank' rel='noopener'>manpages.debian.org/…/systemd.network.5.en.html</a>"
+          "Na kartu se použije první (abecedně) pasující soubor, další se ignorují. <code>IPv4Forwarding=</code> a <code>IPMasquerade=</code> — když nejsou nastavené, networkd forwarding v jádře nemění.",
+          "<a href='https://manpages.debian.org/trixie/systemd/systemd.network.5.en.html' target='_blank' rel='noopener'>manpages.debian.org/…/systemd.network.5.en.html</a>"
         ]
       },
       {
         title: "systemd manuál — systemd-networkd.service(8)",
         tag: "official",
         items: [
-          "Co démon systemd-networkd dělá (detekuje a konfiguruje síťová zařízení podle .network souborů) a jak ho kontrolovat příkazem networkctl.",
-          "<a href='https://manpages.debian.org/bookworm/systemd/systemd-networkd.service.8.en.html' target='_blank' rel='noopener'>manpages.debian.org/…/systemd-networkd.service.8.en.html</a>"
+          "Co démon systemd-networkd dělá (detekuje a konfiguruje síťová zařízení, jakmile se objeví), že při nahození karty smaže dříve nastavené adresy a trasy, a jak ho kontrolovat příkazem networkctl.",
+          "<a href='https://manpages.debian.org/trixie/systemd/systemd-networkd.service.8.en.html' target='_blank' rel='noopener'>manpages.debian.org/…/systemd-networkd.service.8.en.html</a>"
         ]
       },
       {
@@ -653,7 +815,16 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
         tag: "official",
         items: [
           "Režim stub resolveru: /etc/resolv.conf jako symlink na /run/systemd/resolve/stub-resolv.conf (127.0.0.53). V resolved.conf sekce [Resolve], klíč DNS= pro ruční server.",
-          "<a href='https://manpages.debian.org/bookworm/systemd-resolved/systemd-resolved.service.8.en.html' target='_blank' rel='noopener'>…/systemd-resolved.service.8.en.html</a> · <a href='https://manpages.debian.org/bookworm/systemd-resolved/resolved.conf.5.en.html' target='_blank' rel='noopener'>…/resolved.conf.5.en.html</a>"
+          "Cache, stub 127.0.0.53 (plná funkčnost vč. LLMNR) vs. 127.0.0.54 (jen „proxy“), pravidla, na servery kterých karet se dotaz pošle (směrovací domény, Default Route), zdroje DNS serverů (.network soubory, DHCP, resolved.conf).",
+          "<a href='https://manpages.debian.org/trixie/systemd-resolved/systemd-resolved.service.8.en.html' target='_blank' rel='noopener'>…/systemd-resolved.service.8.en.html</a> · <a href='https://manpages.debian.org/bookworm/systemd-resolved/resolved.conf.5.en.html' target='_blank' rel='noopener'>…/resolved.conf.5.en.html</a>"
+        ]
+      },
+      {
+        title: "Linux manuál — resolv.conf(5): nameserver, edns0, trust-ad, search",
+        tag: "official",
+        items: [
+          "Co znamenají řádky v /etc/resolv.conf, které vygeneruje systemd-resolved: <code>options edns0</code> (rozšíření DNS dle RFC 2671), <code>options trust-ad</code> (od glibc 2.31 — příznak AD v dotazech i odpovědích) a vyhledávací seznam <code>search</code>.",
+          "<a href='https://man7.org/linux/man-pages/man5/resolv.conf.5.html' target='_blank' rel='noopener'>man7.org/…/resolv.conf.5.html</a>"
         ]
       },
       {
@@ -729,6 +900,18 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
       opts: ["nftables a sysctl", "networking (ifupdown) a systemd-networkd", "systemd-resolved a nftables", "dhclient a networking"],
       correct: 1,
       explain: "networking (ifupdown) a systemd-networkd jsou dva nezávislé mechanismy správy síťových rozhraní — před přechodem na jeden musí být ten druhý explicitně zastaven (stop) a zakázán (disable)."
+    },
+    {
+      q: "Co znamená řádek „nameserver 127.0.0.53“ v /etc/resolv.conf při běžícím systemd-resolved?",
+      opts: ["Že DNS nefunguje a dotazy se nikam neposílají", "Programy se ptají místního stub resolveru (systemd-resolved), který dotaz přepošle skutečnému DNS serveru a odpověď si uloží do cache", "Že na Serveru běží plnohodnotný DNS server s vlastními zónami", "Že se jména překládají už jen přes /etc/hosts"],
+      correct: 1,
+      explain: "127.0.0.53 je adresa systemd-resolved na loopbacku. Skutečné servery (z DHCP, z .network souborů nebo z resolved.conf) v tomto souboru nejsou — ukáže je resolvectl status nebo soubor /run/systemd/resolve/resolv.conf."
+    },
+    {
+      q: "Podle čeho systemd-networkd pozná, na kterou kartu má použít soubor /etc/systemd/network/20-nat.network?",
+      opts: ["Podle slova „nat“ v názvu souboru", "Podle sekce [Match], např. Name=enp0s3", "Podle čísla 20 na začátku názvu", "Použije ho na všechny karty"],
+      correct: 1,
+      explain: "Kartu určuje sekce [Match]. Název souboru je jen popisek; číslo na začátku ovlivňuje pořadí, protože se použije první soubor (abecedně), který na kartu pasuje. Soubor sám NAT nezapíná — ten dělá nftables."
     }
   ];
 
@@ -736,9 +919,10 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
   // Vloží se do pole "extra" dané fáze — renderAct je zabalí do rozklikávacího "Zobrazit řešení".
   var ACT = [
     {
-      num: 1, en: "Server: ifupdown & sysctl.d", title: "Fáze A — Server: interfaces a trvalý IP forwarding",
-      body: "<p>⏱ orientačně 40 min. Na Serveru zapište stejnou síť z kapitoly 5 do /etc/network/interfaces a IP forwarding do sysctl.d — žádné runtime příkazy ip/sysctl -w.</p>",
+      num: 1, en: "Server: ifupdown & sysctl.d", title: "Server: interfaces a trvalý IP forwarding",
+      body: "<p>⏱ orientačně 45 min. Na Serveru zapište stejnou síť z kapitoly 5 do /etc/network/interfaces a IP forwarding do sysctl.d — žádné runtime příkazy ip/sysctl -w.</p><p><b>Začněte restartem obou strojů.</b> Pokud stroj od kapitoly 5 restartem neprošel, má na intranetové kartě pořád ručně přidanou adresu 192.168.1.1/24. Démon networking ji smazat neumí (nepřidal ji on), pokusí se ji přidat znovu a skončí chybou <code>Error: ipv4: Address already assigned</code> → <code>ifup: failed to bring up enp0s8</code>. Když už se to stalo, pomůže smazat adresy z karty (<code>ip addr flush dev &lt;karta&gt;</code>) a službu spustit znovu.</p>",
       checklist: [
+        "Před začátkem restartovány Server i Klient, aby zmizely adresy, trasy a pravidla nastavené ručně v kapitole 5",
         "Ověřeny skutečné názvy obou rozhraní příkazem <code>ip link show</code> a zapsány pro použití v konfiguraci",
         "V <code>/etc/network/interfaces</code> zapsána stanza <code>auto</code> + <code>iface</code> pro intranetové rozhraní se statickou adresou <code>192.168.1.1/24</code>",
         "V <code>/etc/network/interfaces</code> zapsána stanza <code>auto</code> + <code>iface</code> pro NAT/školní síť rozhraní s metodou <code>dhcp</code>",
@@ -747,11 +931,11 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
         "Démon networking povolen příkazem <code>systemctl enable networking</code> a stav ověřen <code>systemctl is-enabled networking</code>",
         "Rozhraní restartována příkazem <code>systemctl restart networking</code> a ověřena adresa/brána/DNS (<code>ip addr</code>, <code>ip route</code>, <code>cat /etc/resolv.conf</code>)"
       ],
-      extra: "<pre class=\"cmdblock\"><code><span class=\"c\"># zjištění skutečných názvů rozhraní</span>\nip link show\n\n<span class=\"c\"># /etc/network/interfaces — příklad názvů enp0s3=NAT/školní síť, enp0s8=intranet</span>\nsudo nano /etc/network/interfaces\n<span class=\"c\"># doplňte na konec souboru:</span>\n<span class=\"c\">auto enp0s8</span>\n<span class=\"c\">iface enp0s8 inet static</span>\n<span class=\"c\">    address 192.168.1.1/24</span>\n\n<span class=\"c\">auto enp0s3</span>\n<span class=\"c\">iface enp0s3 inet dhcp</span>\n\n<span class=\"c\"># trvalý IP forwarding — NE jen runtime sysctl -w</span>\nsudo nano /etc/sysctl.d/99-ip-forward.conf\n<span class=\"c\"># obsah souboru:</span>\n<span class=\"c\">net.ipv4.ip_forward=1</span>\n\n<span class=\"c\"># načtení bez restartu + kontrola</span>\nsudo sysctl --system\ncat /proc/sys/net/ipv4/ip_forward\n\n<span class=\"c\"># povolit a spustit démona networking</span>\nsudo systemctl enable networking\nsudo systemctl restart networking\nsystemctl is-enabled networking\n\n<span class=\"c\"># ověření</span>\nip addr show\nip route show\ncat /etc/resolv.conf</code></pre>"
+      extra: "<pre class=\"cmdblock\"><code><span class=\"c\"># 0) čistý start — na Serveru i Klientovi (zmizí ruční nastavení z kapitoly 5)</span>\nsudo reboot\n\n<span class=\"c\"># zjištění skutečných názvů rozhraní</span>\nip link show\n\n<span class=\"c\"># /etc/network/interfaces — příklad názvů enp0s3=NAT/školní síť, enp0s8=intranet</span>\nsudo nano /etc/network/interfaces\n<span class=\"c\"># doplňte na konec souboru:</span>\n<span class=\"c\">auto enp0s8</span>\n<span class=\"c\">iface enp0s8 inet static</span>\n<span class=\"c\">    address 192.168.1.1/24</span>\n\n<span class=\"c\">auto enp0s3</span>\n<span class=\"c\">iface enp0s3 inet dhcp</span>\n\n<span class=\"c\"># trvalý IP forwarding — NE jen runtime sysctl -w</span>\nsudo nano /etc/sysctl.d/99-ip-forward.conf\n<span class=\"c\"># obsah souboru:</span>\n<span class=\"c\">net.ipv4.ip_forward=1</span>\n\n<span class=\"c\"># načtení bez restartu + kontrola</span>\nsudo sysctl --system\ncat /proc/sys/net/ipv4/ip_forward\n\n<span class=\"c\"># povolit a spustit démona networking</span>\nsudo systemctl enable networking\nsudo systemctl restart networking\nsystemctl is-enabled networking\n\n<span class=\"c\"># když restart networking skončí chybou \"Address already assigned\":</span>\n<span class=\"c\">#   sudo ip addr flush dev enp0s8</span>\n<span class=\"c\">#   sudo systemctl restart networking</span>\n\n<span class=\"c\"># ověření</span>\nip addr show\nip route show\ncat /etc/resolv.conf</code></pre>"
     },
     {
-      num: 2, en: "Server: nftables & Client: ifupdown", title: "Fáze A — Server: trvalý NAT a Klient: trvalá adresa",
-      body: "<p>⏱ orientačně 40 min. Uložte NAT pravidlo ze Serveru z kapitoly 5 do souboru a Klientovi zapište stejnou statickou adresu do /etc/network/interfaces.</p>",
+      num: 2, en: "Server: nftables & Client: ifupdown", title: "Server: trvalý NAT a Klient: trvalá adresa",
+      body: "<p>⏱ orientačně 40 min. Uložte NAT pravidlo ze Serveru z kapitoly 5 do souboru a Klientovi zapište stejnou statickou adresu do /etc/network/interfaces.</p><p>Na Klientovi platí totéž co na Serveru: bez předchozího restartu by na kartě zůstala ručně přidaná adresa 192.168.1.2/24 a výchozí trasa z kapitoly 5 a <code>systemctl restart networking</code> by selhal.</p>",
       checklist: [
         "Na Serveru vytvořen/upraven <code>/etc/nftables.conf</code> s tabulkou <code>nat</code>, řetězem <code>postrouting</code> a pravidlem <code>masquerade</code> pro odchozí (NAT/školní síť) rozhraní",
         "Syntaxe rulesetu ověřena příkazem <code>nft -c -f /etc/nftables.conf</code> a poté ruleset načten <code>nft -f /etc/nftables.conf</code>",
@@ -764,54 +948,74 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
       extra: "<pre class=\"cmdblock\"><code><span class=\"c\"># --- na Serveru ---</span>\nsudo nano /etc/nftables.conf\n<span class=\"c\"># obsah (příklad názvu enp0s3 = odchozí NAT/školní síť rozhraní):</span>\n<span class=\"c\">#!/usr/sbin/nft -f</span>\n<span class=\"c\">flush ruleset</span>\n<span class=\"c\">table ip nat {</span>\n<span class=\"c\">    chain postrouting {</span>\n<span class=\"c\">        type nat hook postrouting priority 100;</span>\n<span class=\"c\">        oifname \"enp0s3\" masquerade</span>\n<span class=\"c\">    }</span>\n<span class=\"c\">}</span>\n\n<span class=\"c\"># kontrola syntaxe a načtení</span>\nsudo nft -c -f /etc/nftables.conf\nsudo nft -f /etc/nftables.conf\nsudo nft list ruleset\n\n<span class=\"c\"># povolit a spustit démona nftables</span>\nsudo systemctl enable --now nftables\n\n<span class=\"c\"># --- na Klientovi ---</span>\nip link show\n\nsudo nano /etc/network/interfaces\n<span class=\"c\"># doplňte (příklad názvu enp0s3 = intranet):</span>\n<span class=\"c\">auto enp0s3</span>\n<span class=\"c\">iface enp0s3 inet static</span>\n<span class=\"c\">    address 192.168.1.2/24</span>\n<span class=\"c\">    gateway 192.168.1.1</span>\n\n<span class=\"c\"># DNS zůstává v /etc/resolv.conf — obyčejný soubor z kapitoly 5</span>\ncat /etc/resolv.conf\n\nsudo systemctl enable networking\nsudo systemctl restart networking\nip addr show\nip route show</code></pre>"
     },
     {
-      num: 3, en: "Restart & Verify (Phase A)", title: "Fáze A — Restart a ověření trvalého stavu",
-      body: "<p>⏱ orientačně 25 min. Restartujte oba stroje a zkontrolujte, že tentokrát na rozdíl od konce kapitoly 5 nic nezmizelo.</p>",
+      num: 3, en: "Restart & Verify", title: "Restart a ověření trvalého stavu",
+      body: "<p>⏱ orientačně 25 min. Restartujte oba stroje a zkontrolujte, že tentokrát na rozdíl od konce kapitoly 5 nic nezmizelo. Tímto krokem končí povinná část — v tomto stavu (démon networking) pokračují další kapitoly.</p>",
       checklist: [
         "Server i Klient restartováni (<code>reboot</code>)",
         "Po startu bez jakéhokoli ručního zásahu ověřena adresa, brána a DNS na obou strojích (<code>ip addr</code>, <code>ip route</code>, <code>cat /etc/resolv.conf</code>)",
         "Na Serveru ověřen stav IP forwardingu (<code>cat /proc/sys/net/ipv4/ip_forward</code>) a NAT rulesetu (<code>nft list ruleset</code>) — obojí naskočilo samo",
         "Na Klientovi otestováno spojení na <code>www.seznam.cz</code> a výsledek zapsán",
-        "Zapsáno srovnání s koncem kapitoly 5 — co se dnes změnilo a proč (démon networking je dnes povolen, ne jen dočasně zastaven)"
+        "Zapsáno srovnání s koncem kapitoly 5 — co se dnes změnilo a proč (démon networking je dnes povolen, ne jen dočasně zastaven)",
+        "Pokud vše funguje a jste mezi prvními třemi týmy, zavolejte vyučujícího ke kontrole → hodnocení 1"
       ],
       extra: "<pre class=\"cmdblock\"><code><span class=\"c\"># na obou strojích</span>\nsudo reboot\n\n<span class=\"c\"># po znovupřipojení, na obou strojích:</span>\nip addr show\nip route show\ncat /etc/resolv.conf\n\n<span class=\"c\"># na Serveru navíc</span>\ncat /proc/sys/net/ipv4/ip_forward\nsudo nft list ruleset\n\n<span class=\"c\"># na Klientovi</span>\nping -c 3 www.seznam.cz</code></pre>"
     },
     {
-      num: 4, en: "Phase B: Server networkd", title: "Fáze B — Server: přechod na systemd-networkd a systemd-resolved",
-      body: "<p>⏱ orientačně 40 min. Nejdřív nainstalujte balíček (dokud ještě funguje internet přes networking), pak teprve networking vypněte a přejděte na moderní démony.</p>",
+      num: 4, optional: true, en: "Optional: Server networkd", title: "Volitelně — Server: přechod na systemd-networkd a systemd-resolved",
+      body: "<p>⏱ orientačně 45 min. Nejdřív nainstalujte balíček (dokud ještě funguje internet přes networking), pak teprve networking vypněte a přejděte na moderní démony.</p><p><b>Na soubory z povinné části se nesahá.</b> <code>/etc/sysctl.d/99-ip-forward.conf</code> a <code>/etc/nftables.conf</code> zůstávají, jak jsou. Přechod z networking na systemd-networkd mění jen to, kdo nastavuje adresy, bránu a DNS. Forwarding a NAT běží dál, protože na tom, který démon spravuje karty, nezávisí. Pravidlo <code>oifname \"enp0s3\" masquerade</code> taky platí dál, protože se názvy karet nemění.</p><p><b>Po zapnutí systemd-resolved ho restartujte.</b> Jinak se může stát, že služba běží, ale <code>resolvectl status</code> skončí chybou <code>Failed to activate service 'org.freedesktop.resolve1': timed out</code>.</p>",
       checklist: [
         "Zatímco ještě běží networking a funguje internet, na Serveru nainstalován balíček <code>systemd-resolved</code> (<code>systemd-networkd</code> je už součástí systemd)",
         "Vlastními slovy vysvětleno, proč nesmí networking a systemd-networkd běžet současně",
         "Na Serveru démon networking zastaven a zakázán příkazem <code>systemctl disable --now networking</code>",
         "Vytvořen soubor <code>/etc/systemd/network/10-intranet.network</code> pro intranetové rozhraní se statickou adresou <code>192.168.1.1/24</code>",
-        "Vytvořen soubor <code>/etc/systemd/network/20-nat.network</code> pro NAT/školní síť rozhraní s <code>DHCP=yes</code>",
+        "Vytvořen soubor <code>/etc/systemd/network/20-nat.network</code> pro NAT/školní síť rozhraní s <code>DHCP=yes</code> (kartu určuje sekce <code>[Match]</code>, ne název souboru)",
         "Démoni <code>systemd-networkd</code> a <code>systemd-resolved</code> povoleni a spuštěni (<code>systemctl enable --now</code>)",
+        "Démon <code>systemd-resolved</code> po instalaci restartován (<code>systemctl restart systemd-resolved</code>)",
         "Symbolický odkaz <code>/etc/resolv.conf</code> přesměrován na <code>/run/systemd/resolve/stub-resolv.conf</code>",
-        "Stav ověřen příkazy <code>networkctl status</code> a <code>resolvectl status</code>, spojení do internetu otestováno"
+        "Prozkoumán obsah <code>/etc/resolv.conf</code> (<code>nameserver 127.0.0.53</code>) a vlastními slovy vysvětleno, proč v něm není skutečný DNS server",
+        "Stav ověřen příkazy <code>networkctl status</code> a <code>resolvectl status</code>, zapsáno, který skutečný DNS server Server používá a přes kterou kartu (<code>Default Route</code>), a otestováno spojení do internetu",
+        "Ověřeno, že IP forwarding a NAT zůstaly beze změny (<code>/proc/sys/net/ipv4/ip_forward</code> = 1, v <code>nft list ruleset</code> je <code>masquerade</code>)"
       ],
-      extra: "<pre class=\"cmdblock\"><code><span class=\"c\"># 1) nejdřív balíček — dokud ještě funguje internet přes networking</span>\nsudo apt update\nsudo apt install -y systemd-resolved\n\n<span class=\"c\"># 2) proč ne oba démoni najednou — oba by chtěly řídit stejná rozhraní</span>\nsudo systemctl disable --now networking\n\n<span class=\"c\"># intranetové rozhraní — příklad názvu enp0s8</span>\nsudo nano /etc/systemd/network/10-intranet.network\n<span class=\"c\">[Match]</span>\n<span class=\"c\">Name=enp0s8</span>\n\n<span class=\"c\">[Network]</span>\n<span class=\"c\">Address=192.168.1.1/24</span>\n\n<span class=\"c\"># NAT/školní síť rozhraní — příklad názvu enp0s3</span>\nsudo nano /etc/systemd/network/20-nat.network\n<span class=\"c\">[Match]</span>\n<span class=\"c\">Name=enp0s3</span>\n\n<span class=\"c\">[Network]</span>\n<span class=\"c\">DHCP=yes</span>\n\nsudo systemctl enable --now systemd-networkd\nsudo systemctl enable --now systemd-resolved\n\n<span class=\"c\"># resolv.conf jako symlink na stub resolver systemd-resolved</span>\nsudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf\n\n<span class=\"c\"># ověření</span>\nnetworkctl status\nresolvectl status\nip addr show\nping -c 3 www.seznam.cz</code></pre>"
+      extra: "<pre class=\"cmdblock\"><code><span class=\"c\"># 1) nejdřív balíček — dokud ještě funguje internet přes networking</span>\nsudo apt update\nsudo apt install -y systemd-resolved\n\n<span class=\"c\"># 2) proč ne oba démoni najednou — oba by chtěly řídit stejná rozhraní</span>\nsudo systemctl disable --now networking\n\n<span class=\"c\"># intranetové rozhraní — příklad názvu enp0s8</span>\nsudo nano /etc/systemd/network/10-intranet.network\n<span class=\"c\">[Match]</span>\n<span class=\"c\">Name=enp0s8</span>\n\n<span class=\"c\">[Network]</span>\n<span class=\"c\">Address=192.168.1.1/24</span>\n\n<span class=\"c\"># NAT/školní síť rozhraní — příklad názvu enp0s3</span>\nsudo nano /etc/systemd/network/20-nat.network\n<span class=\"c\">[Match]</span>\n<span class=\"c\">Name=enp0s3</span>\n\n<span class=\"c\">[Network]</span>\n<span class=\"c\">DHCP=yes</span>\n\nsudo systemctl enable --now systemd-networkd\nsudo systemctl enable --now systemd-resolved\n\n<span class=\"c\"># po čerstvé instalaci resolved restartujte — jinak může resolvectl skončit\n# chybou \"Failed to activate service 'org.freedesktop.resolve1': timed out\"</span>\nsudo systemctl restart systemd-resolved\n\n<span class=\"c\"># resolv.conf jako symlink na stub resolver systemd-resolved</span>\nsudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf\n\n<span class=\"c\"># co je v resolv.conf a kde jsou skutečné DNS servery</span>\ncat /etc/resolv.conf\nresolvectl status\ncat /run/systemd/resolve/resolv.conf\n\n<span class=\"c\"># ověření sítě</span>\nnetworkctl status\nip addr show\nping -c 3 www.seznam.cz\n\n<span class=\"c\"># forwarding a NAT z povinné části — beze změny</span>\ncat /proc/sys/net/ipv4/ip_forward\nsudo nft list ruleset</code></pre>"
     },
     {
-      num: 5, en: "Phase B: Client networkd & final check", title: "Fáze B — Klient: systemd-networkd a závěrečné ověření",
-      body: "<p>⏱ orientačně 35 min. Zopakujte přechod na Klientovi, pak restartujte oba stroje naposledy a potvrďte beze změny stejný funkční stav jako na konci Fáze A.</p>",
+      num: 5, optional: true, en: "Optional: Client networkd", title: "Volitelně — Klient: systemd-networkd a ověření",
+      body: "<p>⏱ orientačně 40 min. Zopakujte přechod na Klientovi, pak restartujte oba stroje a potvrďte beze změny stejný funkční stav jako po povinné části. I na Klientovi systemd-resolved po zapnutí restartujte.</p>",
       checklist: [
         "Zatímco ještě běží networking, na Klientovi nainstalován balíček <code>systemd-resolved</code>",
         "Na Klientovi démon networking zastaven a zakázán (<code>systemctl disable --now networking</code>)",
         "Vytvořen soubor <code>/etc/systemd/network/10-intranet.network</code> pro Klienta se statickou adresou <code>192.168.1.2/24</code> a bránou <code>192.168.1.1</code>",
         "V <code>/etc/systemd/resolved.conf</code> ručně nastaven DNS server <code>DNS=8.8.8.8</code>",
         "Démoni <code>systemd-networkd</code> a <code>systemd-resolved</code> na Klientovi povoleni, spuštěni a <code>/etc/resolv.conf</code> přesměrován na stub resolver",
-        "Server i Klient restartováni naposledy a beze změny ověřeno spojení Klient↔Server (podle IP i jména) i Klient→www.seznam.cz",
-        "Pokud vše funguje a jste mezi prvními třemi týmy, zavolejte vyučujícího ke kontrole → hodnocení 1",
-        "Zapsáno, čím se dnešní trvalý stav liší od konce kapitoly 5 — co dnes přežilo restart a proč (démon čte konfigurační soubor při každém startu, místo jednorázového runtime příkazu)"
+        "Démon <code>systemd-resolved</code> na Klientovi restartován a v <code>resolvectl status</code> ověřeno, že v části <code>Global</code> je DNS server 8.8.8.8 z resolved.conf",
+        "Server i Klient restartováni a beze změny ověřeno spojení Klient↔Server (podle IP i jména) i Klient→www.seznam.cz; na Serveru navíc forwarding (1) a NAT pravidlo v <code>nft list ruleset</code>",
+        "Zapsáno, čím se systemd varianta liší od networking — které soubory jste měnili a které zůstaly beze změny (sysctl.d, nftables.conf)"
       ],
-      extra: "<pre class=\"cmdblock\"><code><span class=\"c\"># na Klientovi — nejdřív balíček, dokud jde přes Server do internetu</span>\nsudo apt update\nsudo apt install -y systemd-resolved\n\nsudo systemctl disable --now networking\n\n<span class=\"c\"># intranetové rozhraní Klienta — příklad názvu enp0s3</span>\nsudo nano /etc/systemd/network/10-intranet.network\n<span class=\"c\">[Match]</span>\n<span class=\"c\">Name=enp0s3</span>\n\n<span class=\"c\">[Network]</span>\n<span class=\"c\">Address=192.168.1.2/24</span>\n<span class=\"c\">Gateway=192.168.1.1</span>\n\n<span class=\"c\"># ruční DNS server — Klient nemá DHCP</span>\nsudo nano /etc/systemd/resolved.conf\n<span class=\"c\">[Resolve]</span>\n<span class=\"c\">DNS=8.8.8.8</span>\n\nsudo systemctl enable --now systemd-networkd\nsudo systemctl enable --now systemd-resolved\nsudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf\n\nnetworkctl status\nresolvectl status\n\n<span class=\"c\"># závěrečný restart obou strojů</span>\nsudo reboot\n\n<span class=\"c\"># po startu, na obou strojích beze změny:</span>\nip addr show\nip route show\nresolvectl status\nping -c 3 server\nping -c 3 klient\nping -c 3 www.seznam.cz</code></pre>"
+      extra: "<pre class=\"cmdblock\"><code><span class=\"c\"># na Klientovi — nejdřív balíček, dokud jde přes Server do internetu</span>\nsudo apt update\nsudo apt install -y systemd-resolved\n\nsudo systemctl disable --now networking\n\n<span class=\"c\"># intranetové rozhraní Klienta — příklad názvu enp0s3</span>\nsudo nano /etc/systemd/network/10-intranet.network\n<span class=\"c\">[Match]</span>\n<span class=\"c\">Name=enp0s3</span>\n\n<span class=\"c\">[Network]</span>\n<span class=\"c\">Address=192.168.1.2/24</span>\n<span class=\"c\">Gateway=192.168.1.1</span>\n\n<span class=\"c\"># ruční DNS server — Klient nemá DHCP</span>\nsudo nano /etc/systemd/resolved.conf\n<span class=\"c\">[Resolve]</span>\n<span class=\"c\">DNS=8.8.8.8</span>\n\nsudo systemctl enable --now systemd-networkd\nsudo systemctl enable --now systemd-resolved\nsudo systemctl restart systemd-resolved\nsudo ln -sf /run/systemd/resolve/stub-resolv.conf /etc/resolv.conf\n\nnetworkctl status\nresolvectl status\n\n<span class=\"c\"># restart obou strojů</span>\nsudo reboot\n\n<span class=\"c\"># po startu, na obou strojích beze změny:</span>\nip addr show\nip route show\nresolvectl status\nping -c 3 server\nping -c 3 klient\nping -c 3 www.seznam.cz\n\n<span class=\"c\"># na Serveru navíc — forwarding a NAT z povinné části</span>\ncat /proc/sys/net/ipv4/ip_forward\nsudo nft list ruleset</code></pre>"
+    },
+    {
+      num: 6, optional: true, en: "Optional: back to networking", title: "Volitelně — návrat k démonu networking",
+      body: "<p>⏱ orientačně 25 min. Kdo dělal volitelnou část, vrátí oba stroje ke standardu Školy X — další kapitoly počítají s démonem networking a s obyčejným souborem <code>/etc/resolv.conf</code>. Postup je stejný jako při cestě tam, jen obráceně: nejdřív zakázat systemd-networkd a systemd-resolved, pak povolit networking.</p><p><b>Démony nezastavujte za běhu (<code>--now</code>), restartujte stroj.</b> systemd-networkd po zastavení nechává adresy na kartách. Démon networking by se je pak pokusil přidat znovu a skončil by stejnou chybou <code>Address already assigned</code>, jakou znáte z fáze 1.</p>",
+      checklist: [
+        "Na Serveru i Klientovi zakázány démony <code>systemd-networkd</code> (včetně <code>systemd-networkd.socket</code>) a <code>systemd-resolved</code> příkazem <code>systemctl disable</code>",
+        "Na obou strojích znovu povolen démon <code>networking</code> (<code>systemctl enable networking</code>); <code>/etc/network/interfaces</code> z povinné části zůstal beze změny",
+        "Symbolický odkaz <code>/etc/resolv.conf</code> nahrazen obyčejným souborem — na Klientovi s řádkem <code>nameserver 8.8.8.8</code>, na Serveru ho po startu zapíše dhclient z DHCP",
+        "Oba stroje restartovány",
+        "Po startu ověřeno, že <code>networking</code> běží a <code>systemd-networkd</code> ani <code>systemd-resolved</code> ne; <code>ls -l /etc/resolv.conf</code> ukazuje obyčejný soubor, ne odkaz",
+        "Spojení Klient↔Server i Klient→www.seznam.cz funguje; forwarding a NAT na Serveru beze změny",
+        "Zapsáno vlastními slovy, čím se liší resolver u networking (jeden soubor, systém se ptá přímo serveru) a u systemd-resolved (stub 127.0.0.53, cache, servery podle karet)"
+      ],
+      extra: "<pre class=\"cmdblock\"><code><span class=\"c\"># --- na Serveru i na Klientovi ---</span>\n<span class=\"c\"># zakázat systemd démony (socket patří k networkd — jinak by se mohl znovu probudit)</span>\nsudo systemctl disable systemd-networkd.service systemd-networkd.socket systemd-resolved.service\n<span class=\"c\"># zpět standard Školy X</span>\nsudo systemctl enable networking\n<span class=\"c\"># .network soubory mohou zůstat — bez běžícího networkd je nikdo nečte</span>\n\n<span class=\"c\"># resolv.conf: symbolický odkaz pryč, obyčejný soubor zpět</span>\nsudo rm /etc/resolv.conf\n<span class=\"c\"># jen na Klientovi:</span>\necho \"nameserver 8.8.8.8\" | sudo tee /etc/resolv.conf\n<span class=\"c\"># na Serveru soubor po startu zapíše dhclient (DNS z DHCP školní sítě)</span>\n\n<span class=\"c\"># restart — ne \"systemctl stop\": networkd by na kartách nechal adresy</span>\nsudo reboot\n\n<span class=\"c\"># po startu, na obou strojích:</span>\nsystemctl is-active networking systemd-networkd systemd-resolved\n<span class=\"c\">active</span>\n<span class=\"c\">inactive</span>\n<span class=\"c\">inactive</span>\nls -l /etc/resolv.conf\ncat /etc/resolv.conf\nip addr show\nping -c 3 www.seznam.cz\n\n<span class=\"c\"># na Serveru navíc — forwarding a NAT beze změny</span>\ncat /proc/sys/net/ipv4/ip_forward\nsudo nft list ruleset</code></pre>"
     }
   ];
 
-  var ARTIFACT_TEXT = "Trvale funkční síť Školy X — nastavená dvakrát: nejdřív démonem networking (/etc/network/interfaces, /etc/sysctl.d/, /etc/nftables.conf), pak systemd-networkd + systemd-resolved (.network soubory, resolved.conf) — v obou případech přežije restart beze změny. Odevzdejte: screenshoty obsahu konfiguračních souborů + výstupů ip addr/route, networkctl status, resolvectl status a nft list ruleset po posledním restartu, a krátké zdůvodnění (50–100 slov), čím se tento stav liší od konce kapitoly 5.";
+  var OPTIONAL_INTRO = "<h3>Volitelná část — systemd-networkd a systemd-resolved</h3><p>Standardem Školy X je démon <b>networking</b> — s ním pracují i další kapitoly. Tuto část dělejte, jen když máte povinnou část hotovou a ověřenou. Vyzkoušíte si druhý způsob z teorie a ve fázi 6 se <b>vrátíte zpět k networking</b>. Volitelné kroky se do ukazatele povinných kroků nezapočítávají.</p>";
+
+  var ARTIFACT_TEXT = "Trvale funkční síť Školy X přes démona networking (/etc/network/interfaces, /etc/sysctl.d/, /etc/nftables.conf), která přežije restart beze změny. Odevzdejte: screenshoty obsahu konfiguračních souborů + výstupů ip addr/route, cat /etc/resolv.conf a nft list ruleset po restartu, a krátké zdůvodnění (50–100 slov), čím se tento stav liší od konce kapitoly 5. Kdo dělal volitelnou část, přidá výstupy networkctl status a resolvectl status a potvrzení návratu k networking.";
 
   var REFLECT = [
     "Co konkrétně dnes přežilo restart, co na konci kapitoly 5 nepřežilo — a proč přesně?",
-    "Kde jste museli explicitně zastavit a zakázat networking před přechodem na systemd-networkd, a co by se stalo, kdybyste tenhle krok přeskočili?",
+    "Proč nesmí běžet networking a systemd-networkd zároveň — a co by se stalo, kdybyste před zapnutím jednoho nezakázali druhý (pokud jste dělali volitelnou část, popište, jak jste to řešili vy)?",
     "Který ze dvou způsobů (networking, nebo systemd-networkd) byste doporučili pro reálný produkční server a proč?",
     "Co by se ještě muselo nastavit trvale, aby síť Školy X fungovala i po výpadku napájení úplně bez ručního zásahu?"
   ];
@@ -819,9 +1023,10 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
   var SOURCES = [
     {title:"interfaces(5) — ifupdown (Debian manpages)", url:"https://manpages.debian.org/bookworm/ifupdown/interfaces.5.en.html", tag:"official", note:"Syntaxe auto/allow-hotplug/iface, static/dhcp metoda."},
     {title:"Debian Reference — kap. 5 Network setup", url:"https://www.debian.org/doc/manuals/debian-reference/ch05.en.html", tag:"official", note:"Démon networking i zmínka systemd-networkd jako alternativy."},
-    {title:"systemd.network(5) — systemd (Debian manpages)", url:"https://manpages.debian.org/bookworm/systemd/systemd.network.5.en.html", tag:"official", note:"Sekce [Match]/[Network]/[Address], DHCP=, Address=, Gateway=, DNS=."},
-    {title:"systemd-networkd.service(8) — systemd (Debian manpages)", url:"https://manpages.debian.org/bookworm/systemd/systemd-networkd.service.8.en.html", tag:"official", note:"Co démon systemd-networkd dělá a jak ho ovládat přes networkctl."},
-    {title:"systemd-resolved.service(8) — systemd-resolved (Debian manpages)", url:"https://manpages.debian.org/bookworm/systemd-resolved/systemd-resolved.service.8.en.html", tag:"official", note:"Režim stub resolveru a symlink /etc/resolv.conf."},
+    {title:"systemd.network(5) — systemd (Debian manpages)", url:"https://manpages.debian.org/trixie/systemd/systemd.network.5.en.html", tag:"official", note:"Sekce [Match]/[Network]/[Address], DHCP=, Address=, Gateway=, DNS=; první pasující soubor vyhrává; IPv4Forwarding=, IPMasquerade=."},
+    {title:"systemd-networkd.service(8) — systemd (Debian manpages)", url:"https://manpages.debian.org/trixie/systemd/systemd-networkd.service.8.en.html", tag:"official", note:"Co démon systemd-networkd dělá, mazání starých adres při nahození karty, networkctl."},
+    {title:"systemd-resolved.service(8) — systemd-resolved (Debian manpages)", url:"https://manpages.debian.org/trixie/systemd-resolved/systemd-resolved.service.8.en.html", tag:"official", note:"Stub 127.0.0.53/127.0.0.54, cache, směrování dotazů podle karet, symlink /etc/resolv.conf."},
+    {title:"resolv.conf(5) — Linux manuál", url:"https://man7.org/linux/man-pages/man5/resolv.conf.5.html", tag:"official", note:"nameserver, options edns0 a trust-ad, search."},
     {title:"resolved.conf(5) — systemd-resolved (Debian manpages)", url:"https://manpages.debian.org/bookworm/systemd-resolved/resolved.conf.5.en.html", tag:"official", note:"Sekce [Resolve], klíč DNS= pro ruční nastavení serveru."},
     {title:"sysctl.d(5) — Linux manuál", url:"https://man7.org/linux/man-pages/man5/sysctl.d.5.html", tag:"official", note:"Umístění a formát trvalých souborů /etc/sysctl.d/*.conf."},
     {title:"Documentation/networking/ip-sysctl.txt — Linux kernel", url:"https://www.kernel.org/doc/Documentation/networking/ip-sysctl.txt", tag:"official", note:"net.ipv4.ip_forward — výchozí 0, přeposílání paketů (recap z kap. 5)."},
@@ -942,15 +1147,23 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
 
   // ACT phases
   var actEl = document.getElementById("act-phases");
+  var optionalIntroShown = false;
   ACT.forEach(function(phase){
+    if(phase.optional && !optionalIntroShown && typeof OPTIONAL_INTRO === "string"){
+      var intro = document.createElement("div");
+      intro.className = "optional-intro";
+      intro.innerHTML = OPTIONAL_INTRO;
+      actEl.appendChild(intro);
+      optionalIntroShown = true;
+    }
     var div = document.createElement("div");
-    div.className = "act-phase";
+    div.className = "act-phase" + (phase.optional ? " optional" : "");
     var itemsHtml = phase.checklist.map(function(c, ci){
       var id = "chk-"+phase.num+"-"+ci;
       return '<li><input type="checkbox" id="'+id+'"><label for="'+id+'">'+c+'</label></li>';
     }).join("");
     div.innerHTML =
-      '<div class="act-phase-head"><span class="ap-num">'+phase.num+'</span><h4>'+phase.title+'</h4><span class="ap-en">'+phase.en+'</span></div>' +
+      '<div class="act-phase-head"><span class="ap-num">'+phase.num+'</span><h4>'+phase.title+'</h4><span class="ap-en">'+phase.en+'</span>'+(phase.optional ? '<span class="opt-badge">Volitelné</span>' : '')+'</div>' +
       '<div class="act-phase-body">'+phase.body+'<ul class="checklist">'+itemsHtml+'</ul>'+wrapSolution(phase.extra)+'</div>';
     actEl.appendChild(div);
   });
@@ -959,14 +1172,16 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-t
   var actLabel = document.getElementById("act-label");
   function updateActProgress(){
     var boxes = actEl.querySelectorAll('input[type=checkbox]');
-    var done = 0;
+    var done = 0, total = 0;
     boxes.forEach(function(b){
       var li = b.closest("li");
-      if(b.checked){ done++; li.classList.add("done"); } else { li.classList.remove("done"); }
+      var optional = !!b.closest(".act-phase.optional");
+      if(b.checked){ li.classList.add("done"); } else { li.classList.remove("done"); }
+      if(!optional){ total++; if(b.checked) done++; }
     });
-    var pct = boxes.length ? Math.round(done/boxes.length*100) : 0;
+    var pct = total ? Math.round(done/total*100) : 0;
     actBar.style.width = pct + "%";
-    actLabel.textContent = done + " / " + boxes.length + " kroků hotovo";
+    actLabel.textContent = done + " / " + total + " povinných kroků hotovo";
   }
   actEl.addEventListener("change", function(e){
     if(e.target.type === "checkbox") updateActProgress();
