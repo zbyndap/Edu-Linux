@@ -383,41 +383,34 @@ pre.digout .d{color:var(--ink-faint);}
     <section id="zkoumani">
       <span class="eyebrow">Investigate <span class="phase-en">· Zkoumání</span></span>
       <h2>BIND 9 — konfigurační soubory, zóny a záznamy</h2>
-      <p class="lede"><b>BIND 9</b> (Berkeley Internet Name Domain, vyvíjí ISC) je nejrozšířenější DNS server. Démon se jmenuje <code>named</code> a umí obě role, které znáte z kapitoly 10: <b>autoritativní server</b> (za své zóny odpovídá s příznakem <code>aa</code>) a <b>rekurzivní resolver s cache</b> (dohledává cizí jména za klienty). Teorie zabere asi 25 minut, zbytek dvou hodin je praxe. Vše níže platí pro <b>Debian 13 „trixie“ s BIND 9.20</b>. Starší návody (i starší školní skripta) se v několika bodech liší — na každý rozdíl upozorníme.</p>
+      <p class="lede"><b>BIND 9</b> je nejrozšířenější DNS server; jeho démon se jmenuje <code>named</code>. Umí dvě role z kapitoly 10: <b>autoritativní server</b> (za své zóny odpovídá s příznakem <code>aa</code>) a <b>rekurzivní resolver s cache</b>. Kapitola vychází z aktuální stabilní verze <b>BIND 9.20</b>, kterou obsahuje Debian 13.</p>
 
       <h3>Badatelské otázky</h3>
       <ul class="gq-list" id="gq-list"></ul>
 
       <!-- ===================== A — BIND V DEBIANU 13 ===================== -->
-      <h3>A · BIND 9 v Debianu 13 — balíky, služba, adresáře</h3>
+      <h3>A · BIND 9 v Debianu 13</h3>
       <div style="overflow-x:auto;">
         <table class="src-table">
           <thead><tr><th>Co</th><th>V Debianu 13</th><th>Poznámka</th></tr></thead>
           <tbody>
-            <tr><td><b>Balík serveru</b></td><td><code>bind9</code> (BIND 9.20)</td><td>s sebou přinese <code>bind9-utils</code> (<code>named-checkconf</code>, <code>named-checkzone</code>, <code>rndc</code>) a <code>dns-root-data</code> (adresy kořenových serverů)</td></tr>
-            <tr><td><b>Dotazovací nástroje</b></td><td><code>bind9-dnsutils</code></td><td><code>dig</code>, <code>host</code>, <code>nslookup</code> — balík <code>bind9</code> je jen <i>navrhuje</i>, na Serveru je proto doinstalujte (Klient je má z kapitoly 10)</td></tr>
-            <tr><td><b>Služba systemd</b></td><td><code>named.service</code></td><td><code>bind9.service</code> je jen <b>alias</b> — <code>systemctl status named</code> i <code>systemctl status bind9</code> ukážou totéž</td></tr>
-            <tr><td><b>Uživatel</b></td><td><code>bind</code></td><td>named se spustí jako root, otevře port 53 a přepne se na uživatele <code>bind</code> (<code>OPTIONS="-u bind"</code> v <code>/etc/default/named</code>)</td></tr>
-            <tr><td><b>Konfigurace</b></td><td><code>/etc/bind/</code></td><td>pro named <b>jen ke čtení</b>; sem patří i zónové soubory, které píšete vy (primární zóny)</td></tr>
-            <tr><td><b>Pracovní adresář</b></td><td><code>/var/cache/bind/</code></td><td>named sem smí zapisovat: <b>kopie zón sekundárního serveru</b>, výpis cache <code>named_dump.db</code></td></tr>
-            <tr><td><b>Dynamické zóny</b></td><td><code>/var/lib/bind/</code></td><td>zóny měněné za běhu (např. DDNS z DHCP serveru) a jejich žurnály</td></tr>
-            <tr><td><b>Ovládání</b></td><td><code>rndc</code> + <code>/etc/bind/rndc.key</code></td><td>klíč se vygeneruje při instalaci; <code>rndc</code> mluví s named přes 127.0.0.1, port 953</td></tr>
+            <tr><td><b>Balíky</b></td><td><code>bind9</code>, <code>bind9-dnsutils</code></td><td>server + nástroje <code>named-checkconf</code>, <code>named-checkzone</code>, <code>rndc</code>; <code>dig</code> je v <code>bind9-dnsutils</code> — na Serveru ho doinstalujte</td></tr>
+            <tr><td><b>Služba</b></td><td><code>named</code></td><td><code>bind9</code> je jen alias stejné služby</td></tr>
+            <tr><td><b>Konfigurace</b></td><td><code>/etc/bind/</code></td><td>named ji jen čte; sem patří i zónové soubory, které píšete vy</td></tr>
+            <tr><td><b>Pracovní adresář</b></td><td><code>/var/cache/bind/</code></td><td>sem named zapisuje — kopie zón sekundárního serveru, výpis cache</td></tr>
           </tbody>
         </table>
       </div>
       <div class="callout">
-        <p><b>AppArmor hlídá, kam smí named psát.</b> Profil <code>/etc/apparmor.d/usr.sbin.named</code> dovoluje <code>/etc/bind/**</code> jen číst a zapisovat jen do <code>/var/cache/bind</code> a <code>/var/lib/bind</code>. Když na sekundárním serveru nastavíte soubor zóny do <code>/etc/bind</code>, přenos zóny skončí chybou <i>permission denied</i>.</p>
-        <p style="margin-bottom:0;"><b>Kterého DNS serveru se ptají Server a Klient?</b> Oba mají démona networking a DNS servery v obyčejném souboru <code>/etc/resolv.conf</code>: Klient <code>8.8.8.8</code> a <code>1.1.1.1</code> (z kapitoly 10), Server servery od DHCP školní sítě, které tam zapisuje dhclient. Důsledek: <code>dig jméno</code> <b>bez</b> <code>@serveru</code> se ptá těchto serverů, ne vašeho BINDu. Svůj server oslovíte jen zápisem <code>dig @127.0.0.1 …</code> nebo <code>dig @192.168.1.1 …</code>.</p>
-      </div>
-      <div class="callout">
-        <p style="margin-bottom:0;"><b>Chcete, aby se Server ptal sám sebe?</b> Nestačí přepsat <code>/etc/resolv.conf</code> — rozhraní do školní sítě má DHCP a dhclient soubor při získání zápůjčky přepíše. Správné místo je <code>/etc/dhcp/dhclient.conf</code>: řádek <code>supersede domain-name-servers 127.0.0.1;</code> servery od DHCP <b>nahradí</b> vaším, <code>prepend domain-name-servers 127.0.0.1;</code> dá váš server na <b>první místo</b> a servery od DHCP nechá jako záložní (dhclient.conf(5)). Projeví se po obnovení zápůjčky, např. po <code>systemctl restart networking</code>. V tomto zadání to nepotřebujete — svůj server oslovujete vždy přes <code>dig @adresa</code>.</p>
+        <p><b>Kam smí named zapisovat:</b> bezpečnostní modul AppArmor mu dovoluje psát jen do <code>/var/cache/bind</code> a <code>/var/lib/bind</code>. Soubor sekundární zóny proto nesmí být v <code>/etc/bind</code>, jinak přenos skončí chybou <i>permission denied</i>.</p>
+        <p style="margin-bottom:0;"><b>Koho se ptá <code>dig</code> bez <code>@</code>?</b> Serverů z <code>/etc/resolv.conf</code> (Klient 8.8.8.8 a 1.1.1.1, Server servery od DHCP školní sítě), ne vašeho BINDu. Svůj server oslovíte jen zápisem <code>dig @127.0.0.1 …</code> nebo <code>dig @192.168.1.1 …</code>. Aby se Server ptal sám sebe, nestačí přepsat <code>resolv.conf</code> (dhclient ho přepíše) — patří to do <code>/etc/dhcp/dhclient.conf</code> (<code>prepend domain-name-servers 127.0.0.1;</code>). V tomto zadání to nepotřebujete.</p>
       </div>
 
       <!-- ===================== B — KONFIGURAČNÍ SOUBORY ===================== -->
       <h3>B · Konfigurační soubory BIND serveru</h3>
-      <p class="lede" style="margin-bottom:.9rem;">Hlavní soubor <code>/etc/bind/named.conf</code> v Debianu sám nic nenastavuje — jen příkazem <code>include</code> vkládá další soubory. Globální volby, vlastní zóny a kořenové servery jsou tak oddělené a při úpravě zón nesaháte do voleb serveru.</p>
+      <p class="lede" style="margin-bottom:.9rem;">Hlavní soubor <code>/etc/bind/named.conf</code> sám nic nenastavuje — jen vkládá (<code>include</code>) další soubory:</p>
       <figure class="svg-figure">
-<svg viewBox="0 0 900 362" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgcft svgcfd" font-family="JetBrains Mono, Consolas, monospace">
+<svg viewBox="0 0 900 336" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgcft svgcfd" font-family="JetBrains Mono, Consolas, monospace">
 <title id="svgcft">Struktura konfigurace BIND 9 v Debianu 13</title>
 <desc id="svgcfd">Soubor named.conf vkládá tři soubory: named.conf.options s globálními volbami, named.conf.local s registrací vlastních zón a named.conf.root-hints se zónou typu hint. Volba directory v options určuje pracovní adresář /var/cache/bind. Zóny z named.conf.local odkazují na zónové soubory: primární zónu v /etc/bind, kterou píše správce, a sekundární kopii v /var/cache/bind, kterou zapisuje named ve formátu raw. Zóna hint odkazuje na soubor /usr/share/dns/root.hints z balíku dns-root-data.</desc>
 <text x="450" y="18" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">named.conf jen skládá části dohromady — vy upravujete hlavně options a local</text>
@@ -457,157 +450,130 @@ pre.digout .d{color:var(--ink-faint);}
 <text x="777" y="283" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">/usr/share/dns/root.hints</text>
 <text x="777" y="300" text-anchor="middle" font-size="9.5" fill="#54666F">balík dns-root-data</text>
 <text x="777" y="315" text-anchor="middle" font-size="9.5" fill="#54666F">13 kořenových serverů</text>
-<text x="450" y="350" text-anchor="middle" font-size="9.5" fill="#B5453B">Debian 13: named.conf.default-zones, db.local, db.127, db.0, db.255, db.empty a zones.rfc1918 už neexistují</text>
 </svg>
         <figcaption>Obr. 1 — Konfigurace BIND 9 v Debianu 13. Modře <code>include</code> z <code>named.conf</code>, čárkovaně odkazy na soubory a adresáře. Zónové soubory se podle zvyku jmenují <code>db.</code> + jméno zóny.</figcaption>
       </figure>
 
+      <p class="lede" style="margin:.4rem 0 .6rem;"><b>Seznam konfiguračních souborů a jejich funkce:</b></p>
       <div style="overflow-x:auto;">
         <table class="src-table">
-          <thead><tr><th>Soubor</th><th>K čemu slouží</th><th>Co v něm je po instalaci (Debian 13)</th></tr></thead>
+          <thead><tr><th>Soubor</th><th>Funkce</th><th>Kdo ho píše</th></tr></thead>
           <tbody>
-            <tr><td><code>/etc/bind/named.conf</code></td><td>hlavní soubor — jen vkládá ostatní</td><td><code>include "/etc/bind/named.conf.options";</code> + <code>.local</code> + <code>.root-hints</code></td></tr>
-            <tr><td><code>/etc/bind/named.conf.options</code></td><td>globální volby serveru v bloku <code>options { … };</code></td><td>jen <code>directory "/var/cache/bind";</code> — vše ostatní má výchozí hodnoty (tabulka níže)</td></tr>
-            <tr><td><code>/etc/bind/named.conf.local</code></td><td><b>registrace vlastních zón</b> — sem patří <code>zone "vyuka.cz" { … };</code></td><td>prázdný, jen komentář</td></tr>
-            <tr><td><code>/etc/bind/named.conf.root-hints</code></td><td>zóna <code>"."</code> typu <code>hint</code> — adresy kořenových serverů pro rekurzi</td><td><code>file "/usr/share/dns/root.hints";</code></td></tr>
-            <tr><td><code>/etc/bind/rndc.key</code></td><td>sdílený klíč (HMAC-SHA256) pro ovládání named příkazem <code>rndc</code></td><td>vygeneruje se při instalaci, čitelný jen pro root a skupinu bind</td></tr>
-            <tr><td><code>/etc/bind/db.*</code></td><td>zónové soubory, které vytvoříte vy</td><td>v Debianu 13 po instalaci <b>žádné</b> nejsou</td></tr>
+            <tr><td><code>/etc/bind/named.conf</code></td><td>hlavní konfigurační soubor — jen vkládá (<code>include</code>) tři následující</td><td>balík, neměnit</td></tr>
+            <tr><td><code>/etc/bind/named.conf.options</code></td><td>globální volby serveru v bloku <code>options { … };</code> — rekurze, forwardery, adresy</td><td>správce</td></tr>
+            <tr><td><code>/etc/bind/named.conf.local</code></td><td><b>registrace zón</b> — bloky <code>zone "jméno" { … };</code></td><td>správce</td></tr>
+            <tr><td><code>/etc/bind/named.conf.root-hints</code></td><td>registrace kořenové zóny <code>"."</code> typu <code>hint</code> — odkud začít rekurzi</td><td>balík, neměnit</td></tr>
+            <tr><td><code>/usr/share/dns/root.hints</code></td><td>seznam kořenových DNS serverů a jejich adres</td><td>balík <code>dns-root-data</code></td></tr>
+            <tr><td><code>/etc/bind/rndc.key</code></td><td>tajný klíč, kterým se příkaz <code>rndc</code> prokazuje službě named</td><td>vytvoří se při instalaci</td></tr>
+            <tr><td><code>/etc/default/named</code></td><td>parametry spuštění démona (<code>OPTIONS="-u bind"</code> — běh pod uživatelem bind)</td><td>balík, obvykle neměnit</td></tr>
+            <tr><td><code>/etc/bind/db.vyuka.cz</code></td><td><b>zónový soubor</b> zóny typu primary — záznamy SOA, NS, A, MX, CNAME…</td><td>správce (na Serveru)</td></tr>
+            <tr><td><code>/var/cache/bind/db.vyuka.cz</code></td><td>kopie zóny na sekundárním serveru (binární)</td><td>named (na Klientovi)</td></tr>
+            <tr><td><code>/var/cache/bind/named_dump.db</code></td><td>výpis cache po příkazu <code>rndc dumpdb -cache</code></td><td>named</td></tr>
           </tbody>
         </table>
       </div>
-      <div class="callout">
-        <p style="margin-bottom:0;"><b>Pozor na starší návody (Debian 12 a dřív, BIND 9.18):</b> tam byly v <code>/etc/bind</code> ještě soubory <code>named.conf.default-zones</code>, <code>db.local</code>, <code>db.127</code>, <code>db.0</code>, <code>db.255</code>, <code>db.empty</code> a <code>zones.rfc1918</code>. Balík BIND 9.20 v Debianu je odstranil — prázdné zóny pro <code>localhost</code> a privátní reverzní rozsahy teď BIND vytváří sám (volba <code>empty-zones-enable yes;</code>, výchozí). Pokud by na ně váš <code>named.conf</code> odkazoval, named nenastartuje.</p>
-      </div>
-
-      <p class="lede" style="margin:.4rem 0 .6rem;">Nejdůležitější volby v bloku <code>options</code> a jejich <b>výchozí hodnoty v BIND 9.20</b> (platí, i když je v souboru nevidíte):</p>
+      <p class="lede" style="margin:.4rem 0 .6rem;">Nejdůležitější volby v <code>options</code> a jejich výchozí hodnoty (platí, i když je v souboru nevidíte):</p>
       <div style="overflow-x:auto;">
         <table class="src-table">
           <thead><tr><th>Volba</th><th>Význam</th><th>Výchozí hodnota</th></tr></thead>
           <tbody>
-            <tr><td><code>directory</code></td><td>pracovní adresář; relativní cesty v konfiguraci se počítají od něj</td><td>v Debianu <code>/var/cache/bind</code></td></tr>
-            <tr><td><code>recursion</code></td><td>má server za klienty dohledávat cizí jména (být resolverem s cache)?</td><td><code>yes</code></td></tr>
-            <tr><td><code>allow-recursion</code> / <code>allow-query-cache</code></td><td>kdo smí rekurzi a cache používat</td><td><code>{ localnets; localhost; }</code> — stroje z přímo připojených sítí, tj. i Klient z 192.168.1.0/24</td></tr>
-            <tr><td><code>allow-query</code></td><td>kdo se smí ptát na data autoritativních zón</td><td><code>any</code> (každý)</td></tr>
-            <tr><td><code>listen-on</code> / <code>listen-on-v6</code></td><td>na kterých adresách named poslouchá</td><td>všechny IPv4 / všechny IPv6 rozhraní, port 53</td></tr>
-            <tr><td><code>forwarders</code> + <code>forward first|only</code></td><td>přeposílat cizí dotazy jinému resolveru místo vlastní rekurze od kořene</td><td>prázdný seznam = žádné přeposílání; <code>forward first</code></td></tr>
-            <tr><td><code>dnssec-validation</code></td><td>ověřovat podpisy DNSSEC</td><td><code>auto</code> (kotva důvěry kořenové zóny je zabudovaná)</td></tr>
-            <tr><td><code>allow-transfer</code></td><td>kdo smí stáhnout celou zónu (AXFR)</td><td><b><code>none</code></b> — <span style="color:#B5453B">nové v BIND 9.20</span>, dřív <code>any</code></td></tr>
+            <tr><td><code>directory</code></td><td>pracovní adresář</td><td><code>/var/cache/bind</code></td></tr>
+            <tr><td><code>recursion</code>, <code>allow-recursion</code></td><td>zda a pro koho server dohledává cizí jména (cache)</td><td><code>yes</code>; jen lokální sítě — tedy i Klient</td></tr>
+            <tr><td><code>listen-on</code></td><td>na kterých adresách named poslouchá</td><td>všechny, port 53</td></tr>
+            <tr><td><code>forwarders</code></td><td>přeposílat cizí dotazy jinému resolveru</td><td>nepřeposílá</td></tr>
+            <tr><td><code>allow-transfer</code></td><td>kdo smí stáhnout celou zónu</td><td><b>nikdo</b> (<code>none</code>)</td></tr>
           </tbody>
         </table>
       </div>
       <div class="callout">
-        <p style="margin-bottom:0;"><b>Syntaxe <code>named.conf</code>:</b> každý příkaz končí <b>středníkem</b> — i za zavírací složenou závorkou bloku (<code>};</code>). Seznamy adres jsou ve složených závorkách a každá položka má svůj středník: <code>{ 192.168.1.2; 192.168.1.3; }</code>. Komentáře: <code>//</code>, <code>#</code> nebo <code>/* … */</code>. Chybějící středník je nejčastější chyba — odhalí ji <code>named-checkconf</code> dřív, než restart shodí službu.</p>
+        <p style="margin-bottom:0;"><b>Syntaxe:</b> každý příkaz končí <b>středníkem</b>, i za závorkou bloku (<code>};</code>) a za každou adresou v seznamu (<code>{ 192.168.1.2; }</code>). Komentář začíná <code>//</code>. Chybějící středník odhalí <code>named-checkconf</code>.</p>
       </div>
 
       <!-- ===================== C — TYPY ZÓN ===================== -->
-      <h3>C · Zóna v named.conf a její typy</h3>
-      <p class="lede" style="margin-bottom:.9rem;">Zónu „zaregistrujete“ (dáte serveru najevo, že za ni odpovídá) blokem <code>zone "jméno" { … };</code> v <code>named.conf.local</code>. Nejdůležitější je <b>typ</b> zóny:</p>
+      <h3>C · Typy zón</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Zónu zaregistrujete blokem <code>zone "jméno" { … };</code> v <code>named.conf.local</code>. Nejdůležitější je její <b>typ</b>:</p>
       <div style="overflow-x:auto;">
         <table class="src-table">
-          <thead><tr><th>Typ (BIND 9.20)</th><th>Starší název</th><th>Co server se zónou dělá</th><th>Povinné klauzule</th></tr></thead>
+          <thead><tr><th>Typ</th><th>Co server se zónou dělá</th><th>Klauzule</th></tr></thead>
           <tbody>
-            <tr><td><b><code>primary</code></b></td><td><code>master</code></td><td>má <b>hlavní kopii</b> dat ze souboru, který píše správce; odpovídá autoritativně; při změně posílá NOTIFY</td><td><code>file</code></td></tr>
-            <tr><td><b><code>secondary</code></b></td><td><code>slave</code></td><td>má <b>kopii</b> stáhnutou přenosem zóny z primárního serveru; odpovídá také autoritativně</td><td><code>primaries</code> (dříve <code>masters</code>), doporučeně <code>file</code></td></tr>
-            <tr><td><b><code>forward</code></b></td><td>—</td><td>zónu <b>nemá vůbec</b> — dotazy na jména v ní jen přeposílá zadaným serverům (a výsledek ukládá do cache); neodpovídá autoritativně</td><td><code>forwarders</code></td></tr>
-            <tr><td><b><code>hint</code></b></td><td>—</td><td>jen pro kořen <code>"."</code> — počáteční seznam kořenových serverů pro rekurzi</td><td><code>file</code></td></tr>
+            <tr><td><b><code>primary</code></b> (master)</td><td>má <b>hlavní kopii</b> zóny v souboru, který píše správce</td><td><code>file</code>, <code>allow-transfer</code></td></tr>
+            <tr><td><b><code>secondary</code></b> (slave)</td><td>má <b>kopii</b> stáhnutou z primárního serveru; také odpovídá autoritativně</td><td><code>file</code>, <code>primaries</code></td></tr>
+            <tr><td><b><code>forward</code></b></td><td>zónu nemá — dotazy na ni jen přeposílá jinému serveru</td><td><code>forwarders</code></td></tr>
           </tbody>
         </table>
       </div>
-      <div style="overflow-x:auto;">
-        <table class="src-table">
-          <thead><tr><th>Klauzule v bloku zone</th><th>Význam</th></tr></thead>
-          <tbody>
-            <tr><td><code>type primary;</code></td><td>typ zóny (viz výše)</td></tr>
-            <tr><td><code>file "cesta";</code></td><td>zónový soubor — u primary ho čte, u secondary do něj zapisuje stáhnutou kopii</td></tr>
-            <tr><td><code>allow-transfer { adresy; };</code></td><td>(na primary) kdo smí zónu stáhnout; bez této klauzule v BIND 9.20 <b>nikdo</b></td></tr>
-            <tr><td><code>primaries { adresy; };</code></td><td>(na secondary) odkud zónu stahovat; starý název <code>masters</code> BIND 9.20 ještě přijme</td></tr>
-            <tr><td><code>also-notify { adresy; };</code></td><td>(na primary) komu poslat NOTIFY navíc k serverům uvedeným v NS záznamech</td></tr>
-            <tr><td><code>forwarders { adresy; };</code></td><td>(u forward zóny) kam dotazy přeposílat</td></tr>
-          </tbody>
-        </table>
-      </div>
-      <div class="callout">
-        <p style="margin-bottom:0;"><b>Master/slave × primary/secondary.</b> Dokumentace BIND 9.20 uvádí <code>primary</code> a <code>secondary</code>; starší <code>master</code> a <code>slave</code> jsou podle ní <b>synonyma</b> a fungují stejně. V zadání úloh najdete starší názvy, ve vzorovém řešení novější — můžete použít kterékoli.</p>
-      </div>
+      <p class="lede" style="margin:0 0 1rem;">Zadání používá obvyklá označení <b>master</b> a <b>slave</b> — v konfiguraci jim odpovídá <code>type primary;</code> a <code>type secondary;</code>.</p>
 
       <!-- ===================== D — ZÓNOVÝ SOUBOR A ZÁZNAMY ===================== -->
-      <h3>D · Zónový soubor a typy zónových záznamů</h3>
-      <p class="lede" style="margin-bottom:.9rem;">Zónový soubor je obyčejný text ve formátu podle RFC 1035. Každý řádek je jeden <b>záznam</b> (resource record) ve tvaru <code>jméno  [TTL]  třída  typ  data</code>. Ukázka je pro vymyšlenou doménu <code>firma.test</code> — koncovka <code>.test</code> a adresy <code>192.0.2.0/24</code> a <code>2001:db8::/32</code> jsou vyhrazené pro dokumentaci (RFC 2606, RFC 5737, RFC 3849), takže nikdy nekolidují se skutečným internetem. Vaše zóna <code>vyuka.cz</code> bude mít stejnou stavbu, ale jiný obsah.</p>
+      <h3>D · Zónový soubor a typy záznamů</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Každý řádek zónového souboru je jeden <b>záznam</b>: <code>jméno  třída  typ  data</code>. Ukázka pro vymyšlenou doménu <code>firma.test</code> (vaše <code>vyuka.cz</code> bude mít stejnou stavbu):</p>
 <pre class="digout"><span class="m">1</span><span class="k">$TTL 86400</span>
-<span class="m">2</span><span class="k">@</span>       IN  SOA  <span class="m">3</span>ns.firma.test. <span class="m">4</span>hostmaster.firma.test. (
-                 2026102301  ; serial     <span class="m">5</span>
+<span class="m">2</span><span class="k">@</span>       IN  SOA  ns.firma.test. <span class="m">3</span>hostmaster.firma.test. (
+                 2026102301  ; serial
                  7200        ; refresh
                  1800        ; retry
                  1209600     ; expire
                  3600 )      ; negative TTL
-<span class="m">6</span>@       IN  NS     ns.firma.test.
-<span class="m">7</span>@       IN  MX  10 mail.firma.test.
+@       IN  NS     ns.firma.test.
+@       IN  MX  10 mail.firma.test.
 @       IN  A      192.0.2.10
-<span class="m">8</span>ns      IN  A      192.0.2.53
+<span class="m">4</span>ns      IN  A      192.0.2.53
 mail    IN  A      192.0.2.25
-<span class="m">9</span>www     IN  CNAME  firma.test.
-web6    IN  AAAA   2001:db8::10
-@       IN  TXT    "v=spf1 mx -all"     <span class="d">; středník = komentář do konce řádku</span></pre>
+www     IN  CNAME  firma.test.</pre>
       <div style="overflow-x:auto;">
         <table class="src-table">
-          <thead><tr><th>#</th><th>Část</th><th>Jak ji číst</th></tr></thead>
+          <thead><tr><th>#</th><th>Jak číst</th></tr></thead>
           <tbody>
-            <tr><td><b>1</b></td><td><code>$TTL</code></td><td>výchozí TTL (v sekundách) pro záznamy, které vlastní TTL nemají. 86400 = 1 den. Lze psát i <code>1d</code>, <code>3h</code>, <code>15m</code>, <code>2w</code>.</td></tr>
-            <tr><td><b>2</b></td><td><code>@</code></td><td>zkratka pro <b>jméno zóny</b> (tzv. origin) — to, co je v <code>zone "firma.test"</code>. <code>@ IN A …</code> je tedy adresa samotné domény <code>firma.test</code>.</td></tr>
-            <tr><td><b>3</b></td><td>MNAME</td><td>primární jmenný server zóny</td></tr>
-            <tr><td><b>4</b></td><td>RNAME</td><td>e-mail správce — <b>zavináč se nahradí tečkou</b>: <code>hostmaster@firma.test</code> → <code>hostmaster.firma.test.</code> (RFC 1912)</td></tr>
-            <tr><td><b>5</b></td><td>časovače SOA</td><td>viz tabulka SOA níže; text za <code>;</code> je komentář</td></tr>
-            <tr><td><b>6</b></td><td>NS</td><td>jmenné servery zóny — musí jít na jméno se záznamem A/AAAA, <b>ne na CNAME</b> (RFC 2181, odst. 10.3)</td></tr>
-            <tr><td><b>7</b></td><td>MX</td><td>poštovní server s <b>prioritou</b> — nižší číslo = vyšší přednost. Cíl také nesmí být CNAME.</td></tr>
-            <tr><td><b>8</b></td><td>relativní jméno</td><td>jméno <b>bez tečky na konci</b> se doplní o origin: <code>ns</code> → <code>ns.firma.test.</code></td></tr>
-            <tr><td><b>9</b></td><td>CNAME</td><td>alias — <code>www.firma.test</code> je jen jiný název pro <code>firma.test</code></td></tr>
+            <tr><td><b>1</b></td><td><code>$TTL</code> — jak dlouho (v sekundách) smí resolvery záznamy držet v cache</td></tr>
+            <tr><td><b>2</b></td><td><code>@</code> — zkratka pro jméno zóny (<code>firma.test.</code>)</td></tr>
+            <tr><td><b>3</b></td><td>e-mail správce — <b>zavináč se nahradí tečkou</b>: <code>hostmaster@firma.test</code> → <code>hostmaster.firma.test.</code></td></tr>
+            <tr><td><b>4</b></td><td>jméno <b>bez tečky</b> na konci se doplní o jméno zóny: <code>ns</code> → <code>ns.firma.test.</code></td></tr>
           </tbody>
         </table>
       </div>
       <div class="callout">
-        <p><b>Past č. 1 — koncová tečka.</b> Jméno s tečkou na konci je úplné (FQDN), jméno bez tečky BIND doplní o název zóny. Zapomenutá tečka v <code>@ IN NS ns1.vyuka.cz</code> vytvoří jméno <code>ns1.vyuka.cz.vyuka.cz.</code> — a <code>named-checkzone</code> zónu odmítne: <i>NS 'ns1.vyuka.cz.vyuka.cz' has no address records</i>.</p>
-        <p style="margin-bottom:0;"><b>Past č. 2 — sériové číslo.</b> Sekundární server přenese zónu jen tehdy, když je <code>serial</code> na primárním serveru <b>vyšší</b> než jeho. Při každé změně zóny ho proto zvyšte. Doporučený formát je <code>RRRRMMDDnn</code> (rok, měsíc, den, pořadí změny v daném dni): <code>2026102301</code>, <code>2026102302</code>… Když zapomenete, BIND při načtení jen zaprotestuje <i>zone serial unchanged</i> a sekundární server dál rozdává stará data.</p>
+        <p><b>Past č. 1 — koncová tečka.</b> Zapomenutá tečka v <code>NS ns1.vyuka.cz</code> vytvoří jméno <code>ns1.vyuka.cz.vyuka.cz.</code> a <code>named-checkzone</code> zónu odmítne.</p>
+        <p style="margin-bottom:0;"><b>Past č. 2 — sériové číslo.</b> Sekundární server stáhne zónu, jen když je serial na masteru <b>vyšší</b>. Po každé změně ho zvyšte (formát <code>RRRRMMDDnn</code>).</p>
       </div>
 
-      <p class="lede" style="margin:.4rem 0 .6rem;"><b>Záznam SOA</b> (Start of Authority) musí být v každé zóně právě jeden a je první. Říká, kdo za zónu odpovídá, a jeho časovače řídí sekundární servery:</p>
+      <p class="lede" style="margin:.4rem 0 .6rem;"><b>Záznam SOA</b> je v každé zóně právě jeden. Říká, kdo za zónu odpovídá, a jeho časovače řídí sekundární servery:</p>
       <div style="overflow-x:auto;">
         <table class="src-table">
-          <thead><tr><th>Pole SOA</th><th>Význam</th><th>Doporučení</th></tr></thead>
+          <thead><tr><th>Pole SOA</th><th>Význam</th></tr></thead>
           <tbody>
-            <tr><td><b>MNAME</b></td><td>primární (hlavní) jmenný server zóny</td><td>FQDN s tečkou; na tento server se NOTIFY neposílá</td></tr>
-            <tr><td><b>RNAME</b></td><td>e-mail správce, <code>@</code> → <code>.</code></td><td><code>admin@vyuka.cz</code> → <code>admin.vyuka.cz.</code></td></tr>
-            <tr><td><b>Serial</b></td><td>verze zóny; podle ní sekundární server pozná změnu</td><td><code>RRRRMMDDnn</code>, vždy jen zvyšovat</td></tr>
-            <tr><td><b>Refresh</b></td><td>po jaké době se sekundární server sám zeptá primárního na SOA (když nepřišel NOTIFY)</td><td>RFC 1912: 20 min – 2 h (u pomalých linek až 12 h)</td></tr>
-            <tr><td><b>Retry</b></td><td>za jak dlouho to sekundární server zkusí znovu, když primární neodpověděl</td><td>zlomek hodnoty Refresh</td></tr>
-            <tr><td><b>Expire</b></td><td>jak dlouho smí sekundární server poskytovat svou kopii, když se s primárním vůbec nespojí; pak odpovídá SERVFAIL</td><td>RFC 1912: 2–4 týdny</td></tr>
-            <tr><td><b>Minimum / negative TTL</b></td><td>jak dlouho si resolvery pamatují <b>zápornou</b> odpověď (NXDOMAIN) — význam podle RFC 2308</td><td>RFC 2308: 1–3 hodiny</td></tr>
+            <tr><td><b>primární server</b></td><td>hlavní jmenný server zóny</td></tr>
+            <tr><td><b>e-mail správce</b></td><td><code>admin@vyuka.cz</code> se píše jako <code>admin.vyuka.cz.</code></td></tr>
+            <tr><td><b>Serial</b></td><td>verze zóny — podle ní slave pozná změnu</td></tr>
+            <tr><td><b>Refresh</b></td><td>jak často se slave sám zeptá mastera na změnu (obvykle 20 min – 2 h)</td></tr>
+            <tr><td><b>Retry</b></td><td>za jak dlouho to slave zkusí znovu, když master neodpověděl</td></tr>
+            <tr><td><b>Expire</b></td><td>jak dlouho slave poskytuje zónu, když se s masterem nespojí (obvykle 2–4 týdny)</td></tr>
+            <tr><td><b>Negative TTL</b></td><td>jak dlouho si resolvery pamatují, že jméno neexistuje</td></tr>
           </tbody>
         </table>
       </div>
 
-      <p class="lede" style="margin:.4rem 0 .6rem;">Typy záznamů, které v zónovém souboru použijete nejčastěji:</p>
+      <p class="lede" style="margin:.4rem 0 .6rem;">Nejčastější typy záznamů:</p>
       <div style="overflow-x:auto;">
         <table class="src-table">
-          <thead><tr><th>Typ</th><th>Obsah</th><th>Příklad zápisu</th><th>Pravidla</th></tr></thead>
+          <thead><tr><th>Typ</th><th>Obsah</th><th>Příklad</th></tr></thead>
           <tbody>
-            <tr><td><b>SOA</b></td><td>začátek autority, správce, časovače</td><td><code>@ IN SOA ns.firma.test. hostmaster.firma.test. ( … )</code></td><td>právě jeden, na začátku zóny</td></tr>
-            <tr><td><b>NS</b></td><td>jmenný server zóny</td><td><code>@ IN NS ns.firma.test.</code></td><td>aspoň dva (primary + secondary); cíl má A/AAAA, ne CNAME</td></tr>
-            <tr><td><b>A</b></td><td>IPv4 adresa jména</td><td><code>mail IN A 192.0.2.25</code></td><td>jedno jméno může mít víc A záznamů</td></tr>
-            <tr><td><b>AAAA</b></td><td>IPv6 adresa jména</td><td><code>web6 IN AAAA 2001:db8::10</code></td><td>RFC 3596</td></tr>
-            <tr><td><b>CNAME</b></td><td>alias — jiné jméno pro existující jméno</td><td><code>www IN CNAME firma.test.</code></td><td>jméno s CNAME <b>nesmí mít žádný jiný záznam</b>; nesmí být na <code>@</code> (tam je SOA a NS)</td></tr>
-            <tr><td><b>MX</b></td><td>poštovní server s prioritou</td><td><code>@ IN MX 10 mail.firma.test.</code></td><td>nižší číslo = přednost; cíl má A/AAAA, ne CNAME</td></tr>
-            <tr><td><b>PTR</b></td><td>reverzní záznam: adresa → jméno</td><td><code>10 IN PTR firma.test.</code> (v zóně <code>2.0.192.in-addr.arpa</code>)</td><td>jen v reverzních zónách</td></tr>
-            <tr><td><b>TXT</b></td><td>libovolný text (SPF, ověření domény)</td><td><code>@ IN TXT "v=spf1 mx -all"</code></td><td>text v uvozovkách</td></tr>
+            <tr><td><b>SOA</b></td><td>začátek autority, správce, časovače</td><td>viz výše</td></tr>
+            <tr><td><b>NS</b></td><td>jmenný server zóny</td><td><code>@ IN NS ns.firma.test.</code></td></tr>
+            <tr><td><b>A</b> / <b>AAAA</b></td><td>IPv4 / IPv6 adresa jména</td><td><code>mail IN A 192.0.2.25</code></td></tr>
+            <tr><td><b>CNAME</b></td><td>alias — jiné jméno pro existující jméno; nesmí mít žádný jiný záznam</td><td><code>www IN CNAME firma.test.</code></td></tr>
+            <tr><td><b>MX</b></td><td>poštovní server s prioritou (nižší číslo = přednost)</td><td><code>@ IN MX 10 mail.firma.test.</code></td></tr>
+            <tr><td><b>PTR</b></td><td>reverzní záznam: adresa → jméno</td><td><code>10 IN PTR firma.test.</code></td></tr>
+            <tr><td><b>TXT</b></td><td>libovolný text</td><td><code>@ IN TXT "v=spf1 mx -all"</code></td></tr>
           </tbody>
         </table>
       </div>
       <div class="callout">
-        <p style="margin-bottom:0;"><b>Glue záznamy uvnitř zóny.</b> Když jmenné servery leží uvnitř vlastní zóny (<code>ns1.vyuka.cz</code> pro zónu <code>vyuka.cz</code>), musí zóna obsahovat i jejich A záznamy — jinak by se nikdo nedozvěděl, kde je hledat. U skutečně registrované domény se tyto adresy zadávají i u registrátora do nadřazené zóny (<code>cz.</code>), jak jste viděli v kapitole 10 u <code>seznam.cz</code>.</p>
+        <p style="margin-bottom:0;"><b>Pravidlo:</b> záznamy <b>MX a NS nesmí ukazovat na alias</b> (CNAME), jen na jméno s vlastním A záznamem. Proto v zadání MX míří na <code>server</code> a <code>klient</code>, ne na <code>smtp1</code>.</p>
       </div>
 
       <!-- ===================== E — PŘENOS ZÓNY ===================== -->
-      <h3>E · Primary a secondary — jak se zóna přenáší</h3>
-      <p class="lede" style="margin-bottom:.9rem;">Proč dva servery? Kdyby jediný DNS server školy vypadl, přestala by fungovat všechna jména. Proto mívá každá zóna aspoň dva autoritativní servery. Data se ale <b>upravují jen na jednom</b> — na primárním. Sekundární si je stahuje <b>přenosem zóny</b> (zone transfer). Animace ukazuje, co se děje, když správce na Serveru změní zónu:</p>
+      <h3>E · Master a slave — jak se zóna přenáší</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Dva servery zajistí, že jména fungují, i když jeden vypadne. Data se ale <b>upravují jen na masteru</b>; slave si je stahuje <b>přenosem zóny</b>. Animace ukazuje, co se stane po změně zóny na Serveru:</p>
       <figure class="svg-figure video-figure" id="video-fig">
 <svg id="xfer-video" viewBox="0 0 900 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgxt svgxd" font-family="JetBrains Mono, Consolas, monospace">
 <title id="svgxt">Animace: přenos zóny vyuka.cz z primárního serveru (Server) na sekundární (Klient)</title>
@@ -630,9 +596,9 @@ web6    IN  AAAA   2001:db8::10
 <text x="170" y="197" text-anchor="middle" font-size="9.5" fill="#54666F">text · píše ho správce</text>
 <rect x="40" y="220" width="260" height="50" rx="10" fill="#FFFFFF" stroke="#47657D" stroke-width="1.4"/>
 <text x="170" y="241" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">allow-transfer { 192.168.1.2; }</text>
-<text x="170" y="259" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="1">bez něj: přenos zakázán (9.20)<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.6017;0.6030;1"/></text>
+<text x="170" y="259" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="1">bez něj: přenos zakázán<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.6017;0.6030;1"/></text>
 <text x="170" y="259" text-anchor="middle" font-size="9.5" font-weight="700" fill="#3F7455" opacity="0">✓ 192.168.1.2 smí zónu stáhnout<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6017;0.6030;0.7983;0.7997;1"/></text>
-<text x="170" y="259" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="0">bez něj: přenos zakázán (9.20)<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.7983;0.7997;1"/></text>
+<text x="170" y="259" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="0">bez něj: přenos zakázán<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.7983;0.7997;1"/></text>
 <rect x="40" y="284" width="260" height="72" rx="10" fill="#2E4657"/>
 <text x="54" y="302" font-size="9" font-weight="700" fill="#9FD1C7">konzole správce</text>
 <text x="54" y="322" font-size="9.5" fill="#EAF3F7" opacity="0">$ sudo nano /etc/bind/db.vyuka.cz<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.0017;0.0030;0.0983;0.0997;1"/></text>
@@ -726,51 +692,28 @@ web6    IN  AAAA   2001:db8::10
         <div class="vp-caption" aria-live="polite"><div class="vc-title" id="vp-title"></div><div class="vc-text" id="vp-text"></div></div>
         <figcaption>Obr. 2 — Přenos zóny <code>vyuka.cz</code> ze Serveru (primary) na Klienta (secondary), 10 kroků po 3 s. Plnou čarou dotaz, čárkovaně odpověď, silnou čarou spojení TCP. Krokovat můžete tlačítky nebo čísly pod obrázkem.</figcaption>
       </figure>
-      <div style="overflow-x:auto;">
-        <table class="src-table">
-          <thead><tr><th>Mechanismus</th><th>Co dělá</th><th>Kde se nastavuje</th></tr></thead>
-          <tbody>
-            <tr><td><b>NOTIFY</b> (RFC 1996)</td><td>primární server po načtení změněné zóny <b>upozorní</b> sekundární servery — pošle je na adresy serverů z NS záznamů zóny (kromě serveru v SOA MNAME) a na adresy z <code>also-notify</code></td><td>výchozí <code>notify yes;</code></td></tr>
-            <tr><td><b>Refresh / Retry</b></td><td>pojistka, když NOTIFY nedorazí: sekundární server se sám pravidelně ptá na SOA a porovná serial</td><td>časovače v SOA</td></tr>
-            <tr><td><b>AXFR</b> (RFC 5936)</td><td>přenos <b>celé</b> zóny po <b>TCP</b>, port 53; začíná i končí záznamem SOA</td><td><code>allow-transfer</code> na primary</td></tr>
-            <tr><td><b>IXFR</b> (RFC 1995)</td><td>přírůstkový přenos jen změn — BIND ho použije sám, má-li k dispozici historii změn</td><td>automaticky</td></tr>
-            <tr><td><b>Expire</b></td><td>když se sekundární server s primárním dlouho nespojí, zónu přestane poskytovat (raději žádná odpověď než zastaralá)</td><td>časovač v SOA</td></tr>
-          </tbody>
-        </table>
-      </div>
       <div class="callout">
-        <p><b>Tři věci, které se v BIND 9.20 změnily nebo se snadno přehlédnou:</b></p>
-        <ul>
-          <li><b>Přenos je ve výchozím stavu zakázaný.</b> Od BIND 9.20 je výchozí <code>allow-transfer { none; }</code>. Bez explicitního povolení adresy sekundárního serveru se zóna nepřenese (sekundární server v logu hlásí <i>REFUSED</i>).</li>
-          <li><b>Kopie zóny na sekundárním serveru je binární.</b> Sekundární zóny ukládá BIND ve formátu <code>raw</code> (výchozí <code>masterfile-format</code> pro secondary). Příkazem <code>cat</code> ji nepřečtete — převedete ji na text příkazem <code>named-compilezone -f raw -F text -o - vyuka.cz soubor</code>.</li>
-          <li><b>Kopii zapisuje named</b>, proto musí ležet v <code>/var/cache/bind</code> (README.Debian, AppArmor) — ne v <code>/etc/bind</code>.</li>
-        </ul>
+        <p style="margin-bottom:0;"><b>Shrnutí:</b> master po změně pošle <b>NOTIFY</b> → slave se zeptá na <b>SOA</b> a porovná serial → je-li vyšší, stáhne zónu (<b>AXFR</b>, TCP port 53). Master ji pošle jen adresám z <code>allow-transfer</code>. Kopie na slave serveru je <b>binární</b> — <code>cat</code> ji nepřečte, na text ji převede <code>named-compilezone</code>.</p>
       </div>
 
       <!-- ===================== F — NÁSTROJE SPRÁVCE ===================== -->
-      <h3>F · Nástroje správce BIND a diagnostika</h3>
+      <h3>F · Nástroje správce</h3>
       <div style="overflow-x:auto;">
         <table class="src-table">
-          <thead><tr><th>Příkaz</th><th>Co dělá</th><th>Kdy ho použít</th></tr></thead>
+          <thead><tr><th>Příkaz</th><th>Co dělá</th></tr></thead>
           <tbody>
-            <tr><td><b>named-checkconf</b></td><td>zkontroluje syntaxi <code>named.conf</code> a všech vložených souborů; nic nevypíše = v pořádku</td><td>po <b>každé</b> úpravě konfigurace, před reloadem</td></tr>
-            <tr><td><b>named-checkzone ZÓNA SOUBOR</b></td><td>zkontroluje zónový soubor; vypíše <code>loaded serial …</code> a <code>OK</code></td><td>po každé úpravě zóny</td></tr>
-            <tr><td><b>named-compilezone -f raw -F text -o - ZÓNA SOUBOR</b></td><td>převede binární kopii zóny na text</td><td>kontrola přenesené zóny na secondary</td></tr>
-            <tr><td><b>rndc reload</b> · <b>rndc reload ZÓNA</b></td><td>načte znovu konfiguraci a zóny bez restartu služby (totéž <code>systemctl reload named</code>)</td><td>po změně konfigurace nebo zóny</td></tr>
-            <tr><td><b>rndc status</b> · <b>rndc zonestatus ZÓNA</b></td><td>stav serveru · typ, soubor, serial a časy zóny</td><td>ověření, že zóna je načtená</td></tr>
-            <tr><td><b>rndc retransfer ZÓNA</b> · <b>rndc notify ZÓNA</b></td><td>(secondary) stáhni zónu znovu · (primary) pošli znovu NOTIFY</td><td>ruční vyvolání přenosu</td></tr>
-            <tr><td><b>rndc dumpdb -cache</b> · <b>rndc flush</b></td><td>vypíše cache do <code>/var/cache/bind/named_dump.db</code> · vyprázdní cache</td><td>práce s cache</td></tr>
-            <tr><td><b>journalctl -u named</b></td><td>log služby — načtení zón, NOTIFY, přenosy, chyby</td><td><code>-f</code> sledování živě, <code>-n 30</code> posledních 30 řádků</td></tr>
-            <tr><td><b>dig @SERVER JMÉNO TYP</b></td><td>dotaz přímo na zadaný server (kapitola 10)</td><td><code>+short</code>, <code>+norec</code>, <code>+noall +answer</code></td></tr>
-            <tr><td><b>dig @SERVER ZÓNA AXFR</b></td><td>pokus o přenos celé zóny — odhalí, zda <code>allow-transfer</code> pustí jen, koho má</td><td>z nepovolené adresy: <i>Transfer failed.</i></td></tr>
+            <tr><td><b>named-checkconf</b></td><td>kontrola konfigurace; nic nevypíše = v pořádku</td></tr>
+            <tr><td><b>named-checkzone ZÓNA SOUBOR</b></td><td>kontrola zónového souboru; vypíše serial a <code>OK</code></td></tr>
+            <tr><td><b>rndc reload</b></td><td>načte konfiguraci a zóny bez restartu služby</td></tr>
+            <tr><td><b>rndc zonestatus ZÓNA</b></td><td>typ, soubor a serial zóny</td></tr>
+            <tr><td><b>journalctl -u named</b></td><td>log služby — načtení zón, přenosy, chyby</td></tr>
+            <tr><td><b>dig @SERVER JMÉNO TYP</b></td><td>dotaz přímo na zadaný server</td></tr>
           </tbody>
         </table>
       </div>
       <div class="callout">
-        <p><b>Jak poznáte odpověď vlastního serveru.</b> Autoritativní odpověď ze zóny má příznak <code>aa</code>. Server, který zároveň dělá resolver, má i <code>ra</code>. BIND 9.20 odpovídá „úsporně“ (<code>minimal-responses no-auth-recursive</code>): na běžný dotaz s příznakem RD vrátí jen sekci ANSWER; sekce AUTHORITY (NS) a ADDITIONAL (adresy NS) uvidíte s volbou <code>dig +norec</code>.</p>
-        <p style="margin-bottom:0;"><b>Postup při chybě:</b> 1) <code>named-checkconf</code> a <code>named-checkzone</code>; 2) <code>systemctl status named</code> a <code>journalctl -u named -n 30</code>; 3) <code>dig @127.0.0.1 …</code> přímo na server — <b>SERVFAIL</b> (zóna se nenačetla nebo nefunguje rekurze), <b>REFUSED</b> (server se zeptat nedovolí — <code>allow-recursion</code>, <code>allow-transfer</code>), <b>NXDOMAIN</b> (jméno v zóně není — překlep, chybějící tečka), <b>timeout</b> (služba neběží nebo poslouchá jinde).</p>
+        <p style="margin-bottom:0;"><b>Postup při chybě:</b> 1) <code>named-checkconf</code> a <code>named-checkzone</code>; 2) <code>journalctl -u named -n 30</code>; 3) <code>dig @127.0.0.1 …</code> a status odpovědi: <b>SERVFAIL</b> — zóna se nenačetla, <b>REFUSED</b> — server dotaz nepovolil, <b>NXDOMAIN</b> — jméno v zóně není (překlep, chybějící tečka).</p>
       </div>
-
       <div id="resources"></div>
 
       <h3>Rychlá kontrola porozumění</h3>
@@ -784,21 +727,11 @@ web6    IN  AAAA   2001:db8::10
     <section id="reseni">
       <span class="eyebrow">Act <span class="phase-en">· Jednání</span></span>
       <h2>DNS server BIND v modelu master–slave – Zadání pro žáky</h2>
-      <p class="lede">Dvě vyučovací hodiny (90 min): zhruba <b>25 min</b> teorie s animací, <b>65 min</b> praxe: <b>A</b> Server — instalace a cache (10 min) → <b>B</b> Server — zóna <code>vyuka.cz</code> (25 min) → <b>C</b> Server — lokální × veřejný DNS (5 min) → <b>D</b> Klient — sekundární server (20 min) → <b>E</b> otázky pro protokol (5 min, dokončit doma). <b>F</b> rozšiřující úlohy jsou pro rychlejší týmy. Časy jsou orientační. Výstupy si průběžně zapisujte do protokolu.</p>
+      <p class="lede">90 minut: asi <b>25 min</b> teorie, <b>65 min</b> praxe — <b>A</b> Server: instalace a cache → <b>B</b> Server: zóna <code>vyuka.cz</code> → <b>C</b> lokální × veřejný DNS → <b>D</b> Klient: slave → <b>E</b> otázky pro protokol. <b>F</b> jsou rozšiřující úlohy.</p>
       <div class="callout">
-        <p><b>1. Cíl cvičení</b><br>Student nakonfiguruje službu DNS pomocí systému BIND tak, aby správně fungovala doména vyuka.cz v modelu master–slave. Naučí se vytvořit zónový soubor, registrovat zónu, ověřit její funkčnost a provádět základní diagnostiku.</p>
-        <p style="margin:.7rem 0 0;"><b>2. Výchozí stav (kapitoly 5–10)</b></p>
-        <ul>
-          <li>2.1 <b>Server</b> — 192.168.1.1/24 v intranetu, druhá karta do školní sítě (NAT), trvalá síť přes démona networking, DNS servery v <code>/etc/resolv.conf</code> zapisuje dhclient (DHCP školní sítě).</li>
-          <li>2.2 <b>Klient</b> — 192.168.1.2/24, brána 192.168.1.1, v <code>/etc/resolv.conf</code> <code>nameserver 8.8.8.8</code> a <code>1.1.1.1</code> (kapitola 10), nástroje <code>dig</code>, <code>host</code>, <code>nslookup</code>.</li>
-          <li>2.3 Klient jde do internetu přes Server (NAT) — <code>apt install</code> na Klientovi funguje.</li>
-        </ul>
-        <p style="margin:.7rem 0 0;"><b>3. Organizační pokyny</b></p>
-        <ul>
-          <li>3.1 Pracujte ve dvojici: jeden obsluhuje Server, druhý Klienta, role si v polovině vyměňte.</li>
-          <li>3.2 Po <b>každé</b> úpravě konfigurace spusťte <code>named-checkconf</code>, po úpravě zóny <code>named-checkzone</code> — teprve pak reload.</li>
-          <li>3.3 Svůj DNS server oslovujte vždy přes <code>dig @adresa</code> — bez <code>@</code> se ptáte serverů z <code>/etc/resolv.conf</code>, ne svého BINDu.</li>
-        </ul>
+        <p><b>Cíl cvičení</b><br>Student nakonfiguruje službu DNS pomocí systému BIND tak, aby správně fungovala doména vyuka.cz v modelu master–slave. Naučí se vytvořit zónový soubor, registrovat zónu, ověřit její funkčnost a provádět základní diagnostiku.</p>
+        <p style="margin:.7rem 0 0;"><b>Výchozí stav:</b> Server 192.168.1.1, Klient 192.168.1.2 (brána 192.168.1.1, internet přes Server).</p>
+        <p style="margin:.7rem 0 0;"><b>Pokyny:</b> pracujte ve dvojici (Server / Klient). Po každé úpravě spusťte <code>named-checkconf</code> nebo <code>named-checkzone</code>, teprve pak <code>rndc reload</code>. Svůj server oslovujte přes <code>dig @adresa</code>.</p>
       </div>
       <div id="act-phases"></div>
       <div class="progress-row">
@@ -827,7 +760,7 @@ web6    IN  AAAA   2001:db8::10
             <li><b>Začínající</b> — ví, že BIND je DNS server, ale nerozliší konfigurační soubor od zónového.</li>
             <li><b>Rozvíjející se</b> — popíše účel named.conf.options a named.conf.local a vyjmenuje typy záznamů, plete si význam časovačů SOA.</li>
             <li><b>Očekávaná úroveň</b> — vysvětlí typy zón primary/secondary/forward, všechna pole SOA, pravidla pro CNAME, MX a NS a průběh přenosu zóny (NOTIFY, SOA, AXFR).</li>
-            <li><b>Nad rámec</b> — vysvětlí změny v BIND 9.20 (allow-transfer none, formát raw, odstraněné default-zones), negativní cache podle RFC 2308 a rozdíl AXFR × IXFR.</li>
+            <li><b>Nad rámec</b> — vysvětlí výchozí zákaz přenosu zóny, binární formát kopie zóny, negativní cache a rozdíl AXFR × IXFR.</li>
           </ul>
         </div>
         <div class="rubric-card">
@@ -953,19 +886,19 @@ web6    IN  AAAA   2001:db8::10
         title: "BIND 9 Administrator Reference Manual 9.20 (ISC) — Configuration Reference",
         tag: "official",
         items: [
-          "Typy zón: <code>primary</code> (synonymum <code>master</code>), <code>secondary</code> (synonymum <code>slave</code>), <code>forward</code>, <code>hint</code>; klauzule <code>primaries</code>, <code>allow-transfer</code>, <code>also-notify</code>, <code>forwarders</code>.",
-          "Výchozí hodnoty: <code>allow-transfer</code> = <b>none</b> (BIND 9.20), <code>allow-recursion</code> a <code>allow-query-cache</code> = <code>localnets; localhost;</code>, <code>allow-query</code> = všichni, <code>recursion yes</code>, <code>forward first</code>, <code>dnssec-validation auto</code>, <code>masterfile-format raw</code> u sekundárních zón, <code>minimal-responses no-auth-recursive</code>.",
+          "Typy zón: <code>primary</code>, <code>secondary</code>, <code>forward</code>, <code>hint</code>; klauzule <code>primaries</code>, <code>allow-transfer</code>, <code>also-notify</code>, <code>forwarders</code>.",
+          "Výchozí hodnoty: <code>allow-transfer</code> = <b>none</b>, <code>allow-recursion</code> a <code>allow-query-cache</code> = <code>localnets; localhost;</code>, <code>allow-query</code> = všichni, <code>recursion yes</code>, <code>forward first</code>, <code>dnssec-validation auto</code>, <code>masterfile-format raw</code> u sekundárních zón, <code>minimal-responses no-auth-recursive</code>.",
           "NOTIFY se posílá serverům z NS záznamů zóny kromě serveru v SOA MNAME a serverům z <code>also-notify</code>.",
           "<a href='https://bind9.readthedocs.io/en/stable/reference.html' target='_blank' rel='noopener'>bind9.readthedocs.io/en/stable/reference.html</a>"
         ]
       },
       {
-        title: "Balík bind9 v Debianu 13 — README.Debian a NEWS.Debian",
+        title: "Balík bind9 v Debianu 13 — README.Debian",
         tag: "official",
         items: [
-          "Od verze balíku 1:9.20.5-1 odstraněny <code>named.conf.default-zones</code>, <code>db.local</code>, <code>db.127</code>, <code>db.0</code>, <code>db.255</code>, <code>db.empty</code>, <code>zones.rfc1918</code> (prázdné zóny řeší BIND sám) a změněn výchozí <code>allow-transfer</code> na zákaz. Přidán <code>named.conf.root-hints</code>.",
+          "Soubory v <code>/etc/bind</code>: <code>named.conf</code>, <code>named.conf.options</code>, <code>named.conf.local</code>, <code>named.conf.root-hints</code>, <code>rndc.key</code>.",
           "Zóny, pro které je server primární, patří do <code>/etc/bind</code>; sekundární zóny do <code>/var/cache/bind</code>; dynamicky měněné do <code>/var/lib/bind</code>. Služba <code>named.service</code> s aliasem <code>bind9.service</code>.",
-          "<a href='https://metadata-backend.ftp-master.debian.org/changelogs/main/b/bind9/stable_bind9.NEWS' target='_blank' rel='noopener'>NEWS.Debian (bind9, stable)</a> · <a href='https://tracker.debian.org/pkg/bind9' target='_blank' rel='noopener'>tracker.debian.org/pkg/bind9</a>"
+          "<a href='https://tracker.debian.org/pkg/bind9' target='_blank' rel='noopener'>tracker.debian.org/pkg/bind9</a>"
         ]
       },
       {
@@ -1023,9 +956,9 @@ web6    IN  AAAA   2001:db8::10
   var QUIZ = [
     {
       q: "Do kterého souboru v Debianu 13 zapíšete registraci vlastní zóny <code>zone \"vyuka.cz\" { … };</code>?",
-      opts: ["/etc/bind/named.conf.options", "/etc/bind/named.conf.local", "/etc/bind/named.conf.default-zones", "/var/cache/bind/named.conf"],
+      opts: ["/etc/bind/named.conf.options", "/etc/bind/named.conf.local", "/etc/bind/named.conf.root-hints", "/var/cache/bind/named.conf"],
       correct: 1,
-      explain: "Vlastní zóny patří do <code>named.conf.local</code>. Soubor <code>named.conf.default-zones</code> v Debianu 13 (BIND 9.20) už vůbec neexistuje; <code>named.conf.options</code> je pro globální volby."
+      explain: "Vlastní zóny patří do <code>named.conf.local</code>. <code>named.conf.options</code> je pro globální volby, <code>named.conf.root-hints</code> pro kořenovou zónu."
     },
     {
       q: "Správce zóny je <code>admin@vyuka.cz</code>. Jak se zapíše do záznamu SOA?",
@@ -1049,11 +982,11 @@ web6    IN  AAAA   2001:db8::10
       q: "Jaká je výchozí hodnota <code>allow-transfer</code> v BIND 9.20, když ji neuvedete?",
       opts: ["any — zónu si stáhne kdokoli", "localnets — jen stroje z lokální sítě", "none — přenos zóny je zakázán", "Sekundární servery z NS záznamů"],
       correct: 2,
-      explain: "Od BIND 9.20 je výchozí <code>none</code> (dřív <code>any</code>). Proto v zadání musíte přenos na Klienta 192.168.1.2 povolit výslovně."
+      explain: "Výchozí je <code>none</code>. Proto v zadání musíte přenos na Klienta 192.168.1.2 povolit výslovně."
     },
     {
       q: "Proč na Klientovi (secondary) nemá být soubor zóny v <code>/etc/bind/</code>?",
-      opts: ["Do /etc/bind named smí jen číst (AppArmor, README.Debian) — kopii zóny zapisuje sám, proto patří do /var/cache/bind", "Protože /etc/bind je jen pro IPv6", "Je to jen doporučení, funguje to stejně", "Protože tam leží named.conf.default-zones"],
+      opts: ["Do /etc/bind named smí jen číst (AppArmor, README.Debian) — kopii zóny zapisuje sám, proto patří do /var/cache/bind", "Protože /etc/bind je jen pro IPv6", "Je to jen doporučení, funguje to stejně", "Protože /etc/bind je určený jen pro klíče"],
       correct: 0,
       explain: "Kopii sekundární zóny zapisuje named. AppArmor profil mu dovoluje psát jen do <code>/var/cache/bind</code> a <code>/var/lib/bind</code>; zápis do <code>/etc/bind</code> skončí chybou <i>permission denied</i>."
     },
@@ -1077,7 +1010,7 @@ web6    IN  AAAA   2001:db8::10
   var ACT = [
     {
       num: "A", en: "Instalace a cache · Server", title: "4. ČÁST A – POČÍTAČ SERVER: INSTALACE A CACHE",
-      body: "<p>⏱ orientačně 10 min. Pracujte na <b>Serveru</b> (192.168.1.1). Kromě balíku serveru doinstalujte i <code>bind9-dnsutils</code> (dig) — balík <code>bind9</code> ho sám nepřinese. Služba se jmenuje <code>named</code>.</p>",
+      body: "<p>⏱ 10 min. Pracujte na <b>Serveru</b>. Nainstalujte i <code>bind9-dnsutils</code> (dig). Služba se jmenuje <code>named</code>.</p>",
       checklist: [
         "<b>1.</b> Nainstaluj a spusť službu DNS.",
         "<b>2.</b> Ověř, že DNS server funguje jako vyrovnávací paměť (cache)."
@@ -1088,14 +1021,9 @@ sudo apt update
 sudo apt install bind9 bind9-dnsutils
 systemctl status named                    # bind9.service je jen alias
 | ● named.service - BIND Domain Name Server
-|      Loaded: loaded (/usr/lib/systemd/system/named.service; enabled; …)
 |      Active: active (running) since …
-sudo systemctl enable --now named         # jen pokud by neběžela (Debian ji po instalaci spouští sám)
 ls /etc/bind
 | named.conf  named.conf.local  named.conf.options  named.conf.root-hints  rndc.key
-sudo ss -ulpn 'sport = :53'               # kdo poslouchá na portu 53
-| … 192.168.1.1:53  …  users:(("named",…))
-| … 127.0.0.1:53    …  users:(("named",…))
 
 # ===== 2 – funguje jako cache? =====
 dig @127.0.0.1 www.seznam.cz | grep -E 'status|flags|IN\\s+A|Query time'
@@ -1109,13 +1037,13 @@ dig @127.0.0.1 www.seznam.cz | grep -E 'IN\\s+A|Query time'
 sudo rndc dumpdb -cache                   # výpis cache do souboru
 sudo grep -i 'seznam' /var/cache/bind/named_dump.db | head
 `) + answers([
-        ["1 Kontrola instalace", "Služba <code>named</code> je <i>active (running)</i> a <i>enabled</i> (spustí se i po restartu). V <code>/etc/bind</code> jsou jen <code>named.conf</code>, <code>named.conf.options</code>, <code>named.conf.local</code>, <code>named.conf.root-hints</code> a <code>rndc.key</code> — žádné <code>db.*</code> soubory (Debian 13). named poslouchá na 127.0.0.1 a adresách karet — na portu 53 je jediný."],
-        ["2 Jak poznám, že jde o cache", "Odpověď má příznak <code>ra</code> (rekurze je dostupná) a <b>nemá</b> <code>aa</code> — server není za seznam.cz autoritativní, odpověď dohledal. Při prvním dotazu je <i>Query time</i> desítky až stovky ms (cesta přes kořen, cz a seznam.cz), při druhém kolem 0 ms a TTL je menší o uplynulé sekundy — odpověď přišla z cache. Záznam je vidět i ve výpisu <code>named_dump.db</code>.<br><b>Když dostanete SERVFAIL nebo timeout:</b> školní síť pravděpodobně nepouští dotazy přímo na kořenové servery. Řešením je přeposílání na veřejný resolver (rozšiřující úloha 2 — <code>forwarders</code>); domluvte se s vyučujícím."]
+        ["1 Kontrola instalace", "Služba <code>named</code> je <i>active (running)</i>. V <code>/etc/bind</code> jsou jen soubory <code>named.conf*</code> a <code>rndc.key</code>."],
+        ["2 Jak poznám, že jde o cache", "Při prvním dotazu je <i>Query time</i> desítky ms (server hledá od kořene), při druhém kolem 0 ms a TTL je nižší — odpověď přišla z cache. Odpověď nemá příznak <code>aa</code>, server za seznam.cz neodpovídá.<br>Dostanete-li SERVFAIL nebo timeout, školní síť asi blokuje dotazy na kořenové servery — pomůže <code>forwarders</code> (rozšiřující úloha 2)."],
       ])
     },
     {
       num: "B", en: "Zóna vyuka.cz · Server", title: "5. ČÁST B – POČÍTAČ SERVER: ZÓNA VYUKA.CZ",
-      body: "<p>⏱ orientačně 25 min. „Soubor pro registraci zón“ je <code>/etc/bind/named.conf.local</code>, vlastní zónový soubor vytvořte jako <code>/etc/bind/db.vyuka.cz</code>. <b>Pořadí:</b> v kroku 3 zónu jen zapíšete do konfigurace (zónový soubor ještě neexistuje — službu zatím nenačítejte), v kroku 4 vytvoříte zónový soubor a v kroku 5 obojí zkontrolujete, načtete a ověříte. Hodnoty časovačů SOA a TTL zadání neurčuje — zvolte rozumné (viz tabulka SOA v teorii) a zdůvodněte je v protokolu.</p>",
+      body: "<p>⏱ 25 min. Zónu registrujete v <code>/etc/bind/named.conf.local</code>, zónový soubor vytvořte jako <code>/etc/bind/db.vyuka.cz</code>. V kroku 3 zónu jen zapište, službu načtěte až v kroku 5, kdy už zónový soubor existuje. Časovače SOA zvolte sami (viz teorie).</p>",
       checklist: [
         "<b>3.</b> Do souboru pro registraci zón přidej novou zónu vyuka.cz typu master. Použij vlastní soubor se zónou, který vytvoříš v systému. Povol přenos zóny na počítač Klient s adresou 192.168.1.2.",
         "<b>4.</b> Vytvoř nový zónový soubor pro doménu vyuka.cz, který bude obsahovat tyto údaje:<ul style=\"margin:.35rem 0 0 1.1rem;\"><li>Správce zóny: admin@vyuka.cz</li><li>Name servery: ns1.vyuka.cz., ns2.vyuka.cz.</li><li>Poštovní servery (MX): hlavní: server.vyuka.cz. (priorita 10) · záložní: klient.vyuka.cz. (priorita 20)</li><li>IPv4 adresy: 192.168.1.1 → vyuka.cz., server.vyuka.cz., ns1.vyuka.cz. · 192.168.1.2 → klient.vyuka.cz., ns2.vyuka.cz.</li><li>Aliasové záznamy (CNAME): Na Serveru: ssh, smtp1, smb, sftp, ntp, www · Na Klientovi: smtp2</li></ul>",
@@ -1125,7 +1053,7 @@ sudo grep -i 'seznam' /var/cache/bind/named_dump.db | head
 # ===== 3 – registrace zóny (Server) =====
 sudo nano /etc/bind/named.conf.local
 | zone "vyuka.cz" {
-|     type primary;                        // = master (synonymum)
+|     type primary;                        // v zadání „master“
 |     file "/etc/bind/db.vyuka.cz";        // vlastní zónový soubor
 |     allow-transfer { 192.168.1.2; };     // přenos zóny jen na Klienta
 | };
@@ -1201,14 +1129,14 @@ dig @192.168.1.1 vyuka.cz +norec         # bez RD: navíc AUTHORITY (NS) a ADDIT
 dig @127.0.0.1 vyuka.cz AXFR             # z localhostu přenos zóny projít NESMÍ
 | ; Transfer failed.
 `) + answers([
-        ["3 Co znamená každá klauzule", "<code>type primary</code> (= <code>master</code>) — Server má hlavní kopii zóny. <code>file</code> — odkud ji čte. <code>allow-transfer { 192.168.1.2; }</code> — celou zónu si smí stáhnout jen Klient; v BIND 9.20 by bez této klauzule nesměl nikdo."],
-        ["4 Proč tyto hodnoty SOA", "Serial <code>2026102301</code> = datum + pořadí změny. Refresh 1 h a Retry 15 min jsou v rozsahu doporučeném RFC 1912 a v laboratoři se změny brzy projeví i bez NOTIFY. Expire 2 týdny (RFC 1912: 2–4 týdny) — tak dlouho Klient vydrží odpovídat i bez Serveru. Negative TTL 1 h (RFC 2308: 1–3 h). <code>$TTL 3600</code> — záznamy smí resolvery držet v cache hodinu.<br><b>Proč MX nemíří na smtp1/smtp2:</b> to jsou aliasy (CNAME) a cíl MX ani NS nesmí být alias (RFC 2181) — proto zadání správně používá <code>server</code> a <code>klient</code>, které mají A záznamy."],
-        ["5 Jak ověřím správnou funkčnost", "<code>named-checkconf</code> nic nevypíše, <code>named-checkzone</code> hlásí <code>OK</code> a serial; <code>rndc zonestatus</code> ukazuje typ primary a serial; log obsahuje <i>loaded serial</i> a <i>sending notifies</i>. Odpovědi mají status NOERROR a příznak <b>aa</b> (Server je za zónu autoritativní). Každé jméno ze zadání vrací správnou adresu, aliasy vrací CNAME + adresu. Pokus o AXFR z localhostu skončí <i>Transfer failed.</i> — důkaz, že <code>allow-transfer</code> pouští jen Klienta."]
+        ["3 Klauzule zóny", "<code>type primary</code> (master) — Server má hlavní kopii zóny; <code>file</code> — odkud ji čte; <code>allow-transfer { 192.168.1.2; }</code> — zónu smí stáhnout jen Klient (bez této klauzule nikdo)."],
+        ["4 Hodnoty SOA", "Serial <code>2026102301</code> = datum + pořadí změny. Refresh 1 h, Retry 15 min, Expire 2 týdny, negative TTL 1 h — běžné doporučené hodnoty. MX míří na <code>server</code> a <code>klient</code>, protože cílem MX nesmí být alias (CNAME)."],
+        ["5 Ověření", "<code>named-checkzone</code> hlásí <code>OK</code>, v logu je <i>loaded serial</i>, odpovědi mají status NOERROR a příznak <b>aa</b> a každé jméno ze zadání vrací správnou adresu. Pokus o AXFR z localhostu skončí <i>Transfer failed.</i> — přenos je povolen jen Klientovi."],
       ])
     },
     {
       num: "C", en: "Lokální × veřejný DNS · Server", title: "6. ČÁST C – POČÍTAČ SERVER: LOKÁLNÍ A VEŘEJNÝ DNS",
-      body: "<p>⏱ orientačně 5 min. Lokální DNS server = váš BIND (<code>@127.0.0.1</code> nebo <code>@192.168.1.1</code>), veřejný DNS server = např. <code>@8.8.8.8</code>. Výsledek dotazu na veřejný server nelze předem přesně říct — záleží na tom, zda je doména <code>vyuka.cz</code> v internetu skutečně registrovaná a co v ní její majitel má. Zapište, co jste dostali, a vysvětlete proč.</p>",
+      body: "<p>⏱ 5 min. Lokální server = váš BIND (<code>@127.0.0.1</code>), veřejný = např. <code>@8.8.8.8</code>. Zapište, co jste dostali, a vysvětlete proč.</p>",
       checklist: [
         "<b>6.</b> Proveď dotaz na doménu vyuka.cz nejprve na lokální DNS server, poté na veřejný DNS server a vysvětli rozdíl."
       ],
@@ -1225,12 +1153,12 @@ dig @8.8.8.8 vyuka.cz +noall +comments +answer +authority | grep -E 'status|flag
 dig @8.8.8.8 vyuka.cz NS +short          # kdo je za vyuka.cz autoritativní ve veřejném DNS?
 dig vyuka.cz +short                       # POZOR: bez @ = server z /etc/resolv.conf = veřejná odpověď
 `) + answers([
-        ["6 Proč se odpovědi liší", "Lokální BIND je pro <code>vyuka.cz</code> <b>autoritativní</b> — odpovídá z vlastního zónového souboru (příznak <code>aa</code>, adresa 192.168.1.1). Veřejný resolver 8.8.8.8 o vašem souboru neví nic: projde strom od kořene přes zónu <code>cz.</code> (CZ.NIC) a skončí tam, kam ho pošle <b>delegace</b> v zóně <code>cz.</code>. Naši zónu nikdo do <code>cz.</code> nedelegoval (doménu nevlastníme), takže dostanete NXDOMAIN, nebo data skutečného majitele domény. Adresy 192.168.x.x jsou navíc privátní (RFC 1918) a z internetu by nebyly dostupné. Platí tedy: <b>naše jména fungují jen pro ty, kdo se ptají našeho serveru</b>. Pozor i na <code>dig vyuka.cz</code> bez <code>@</code> — jde na server z <code>/etc/resolv.conf</code> (na Serveru DNS od DHCP školní sítě), tedy pro veřejnou odpověď."]
+        ["6 Proč se odpovědi liší", "Lokální BIND je pro <code>vyuka.cz</code> autoritativní a odpovídá z vlastního zónového souboru (<code>aa</code>, 192.168.1.1). Veřejný server o našem souboru neví — naše zóna není zapsaná v nadřazené zóně <code>cz.</code> (doménu nevlastníme). Dostanete NXDOMAIN, nebo data skutečného majitele domény. Naše jména platí jen pro ty, kdo se ptají našeho serveru."]
       ])
     },
     {
       num: "D", en: "Sekundární server · Klient", title: "7. ČÁST D – POČÍTAČ KLIENT: SEKUNDÁRNÍ (SLAVE) SERVER",
-      body: "<p>⏱ orientačně 20 min. Pracujte na <b>Klientovi</b> (192.168.1.2). Soubor sekundární zóny uveďte v <code>/var/cache/bind</code> — named do něj zapisuje stáhnutou kopii a do <code>/etc/bind</code> psát nesmí. Kopie je v binárním formátu <code>raw</code>, na text ji převede <code>named-compilezone</code>.</p>",
+      body: "<p>⏱ 20 min. Pracujte na <b>Klientovi</b>. Soubor sekundární zóny uložte do <code>/var/cache/bind</code>, ne do <code>/etc/bind</code>.</p>",
       checklist: [
         "<b>7.</b> Nainstaluj a spusť službu DNS.",
         "<b>8.</b> Ověř, že DNS server funguje jako cache.",
@@ -1254,9 +1182,9 @@ dig @127.0.0.1 www.seznam.cz | grep 'Query time'
 # ===== 9 – sekundární zóna =====
 sudo nano /etc/bind/named.conf.local
 | zone "vyuka.cz" {
-|     type secondary;                       // = slave (synonymum)
+|     type secondary;                       // v zadání „slave“
 |     file "/var/cache/bind/db.vyuka.cz";   // kopii zapisuje named — ne do /etc/bind!
-|     primaries { 192.168.1.1; };           // = masters — odkud zónu stahovat
+|     primaries { 192.168.1.1; };           // odkud zónu stahovat
 | };
 sudo named-checkconf
 sudo rndc reload
@@ -1300,14 +1228,14 @@ dig @192.168.1.2 www.vyuka.cz +short
 # a na Klientovi sledujte příchod NOTIFY a nový přenos:
 sudo journalctl -u named -f
 `) + answers([
-        ["8 Cache na Klientovi", "Stejně jako na Serveru: první dotaz trvá desítky ms, druhý kolem 0 ms a TTL klesá. Klient se ptá svého BINDu (127.0.0.1); ten dotazy na kořenové servery posílá přes Server (NAT)."],
-        ["10 Důkazy přenosu zóny", "1) Log named: <i>Transfer completed … 18 records … (serial 2026102301)</i>. 2) Soubor <code>/var/cache/bind/db.vyuka.cz</code> existuje a patří uživateli <code>bind</code> (zapsal ho named). 3) <code>rndc zonestatus</code> ukazuje <code>type: secondary</code>, stejný serial jako na Serveru a časy <i>next refresh</i> a <i>expires</i>. 4) Obsah po převodu <code>named-compilezone</code> odpovídá zóně na Serveru. 5) Serial ze SOA je na obou serverech stejný. Na Serveru je v logu protějšek: <i>AXFR started / AXFR ended</i> pro klienta 192.168.1.2."],
-        ["11 Dotazy na Klienta", "Klient odpovídá na všechna jména zóny se statusem NOERROR a příznakem <b>aa</b> — sekundární server je stejně autoritativní jako primární. Kdyby Server vypadl, Klient bude dál odpovídat, dokud nevyprší <b>Expire</b> (2 týdny). Pokud se zóna nepřenesla, typické příčiny jsou: chybějící/špatná adresa v <code>allow-transfer</code> na Serveru (Klient hlásí REFUSED), soubor zóny v <code>/etc/bind</code> (permission denied), nedostupný TCP port 53 (firewall)."]
+        ["8 Cache na Klientovi", "Stejně jako na Serveru: první dotaz trvá déle, druhý kolem 0 ms."],
+        ["10 Důkazy přenosu", "V logu je <i>Transfer completed … (serial 2026102301)</i>, soubor v <code>/var/cache/bind</code> existuje, <code>rndc zonestatus</code> ukazuje <code>type: secondary</code> a serial je na obou serverech stejný."],
+        ["11 Dotazy na Klienta", "Klient odpovídá na všechna jména zóny s příznakem <b>aa</b> — slave je stejně autoritativní jako master. Když Server vypadne, Klient odpovídá dál až do vypršení Expire. Nepřenese-li se zóna, zkontrolujte <code>allow-transfer</code> na Serveru a cestu k souboru na Klientovi."]
       ])
     },
     {
       num: "E", en: "Protokol", title: "8. ČÁST E – Otázky pro protokol",
-      body: "<p>⏱ orientačně 5 min, dokončit doma. Odpovězte vlastními slovy (2–4 věty) do protokolu. Vzorové odpovědi si otevřete až po napsání vlastních.</p>",
+      body: "<p>⏱ 5 min, dokončit doma. Odpovězte vlastními slovy do protokolu; vzorové odpovědi otevřete až potom.</p>",
       checklist: [
         "Jaký je rozdíl mezi typem zóny master, slave a forward?",
         "Jaké typy záznamů se používají v zónovém souboru (uveď alespoň pět)?",
@@ -1318,18 +1246,18 @@ sudo journalctl -u named -f
         "Proč se liší odpověď lokálního a veřejného DNS serveru?"
       ],
       extra: answers([
-        ["Master × slave × forward", "<b>Master</b> (primary) má hlavní kopii zóny v souboru, který píše správce, odpovídá autoritativně a změny rozesílá (NOTIFY, přenos). <b>Slave</b> (secondary) má kopii stáhnutou z mastera přenosem zóny, také odpovídá autoritativně, ale data se na něm neupravují. <b>Forward</b> zónu vůbec nemá — dotazy na jména v ní jen přeposílá zadaným serverům (<code>forwarders</code>), odpovědi ukládá do cache a odpovídá neautoritativně."],
-        ["Typy záznamů", "<b>SOA</b> (začátek autority), <b>NS</b> (jmenný server), <b>A</b> (IPv4 adresa), <b>AAAA</b> (IPv6 adresa), <b>CNAME</b> (alias), <b>MX</b> (poštovní server s prioritou), <b>PTR</b> (reverzní záznam adresa → jméno), <b>TXT</b> (text, např. SPF)."],
-        ["Účel SOA", "Záznam SOA je v každé zóně právě jeden a označuje začátek autority: kdo je primární server (MNAME), kdo zónu spravuje (RNAME, e-mail s tečkou místo @), jaká je verze zóny (serial) a časovače, kterými se řídí sekundární servery (Refresh, Retry, Expire) a resolvery u záporných odpovědí (negative TTL)."],
-        ["Kdy se zóna přenáší", "Sekundární server se zeptá primárního na SOA, když (a) dostane zprávu <b>NOTIFY</b> (primární ji pošle po načtení změněné zóny serverům z NS záznamů), (b) uplyne <b>Refresh</b>, (c) se sám restartuje nebo dostane <code>rndc refresh</code>. Porovná <b>serial</b>: je-li na primárním vyšší, požádá o přenos (AXFR celé zóny nebo IXFR změn) po TCP. Primární server přenos provede, jen pokud je adresa žadatele v <code>allow-transfer</code>."],
-        ["Refresh, Retry, Expire", "<b>Refresh</b> — jak často se sekundární server sám ptá na SOA primárního (pojistka, když nepřijde NOTIFY). <b>Retry</b> — za jak dlouho to zkusí znovu, když primární neodpověděl. <b>Expire</b> — jak dlouho smí zónu dál poskytovat, když se s primárním vůbec nespojí; pak ji přestane poskytovat (SERVFAIL), aby nešířil zastaralá data."],
-        ["A × CNAME × MX × NS", "<b>A</b> přiřazuje jménu IPv4 adresu. <b>CNAME</b> říká, že jméno je jen alias jiného jména — překlad pokračuje u cíle; jméno s CNAME nesmí mít jiný záznam. <b>MX</b> určuje poštovní server domény s prioritou (nižší = přednost). <b>NS</b> určuje autoritativní jmenné servery zóny (a v nadřazené zóně tvoří delegaci). Cíl MX a NS musí mít vlastní A/AAAA záznam, nesmí to být CNAME."],
-        ["Lokální × veřejný DNS", "Lokální server je pro <code>vyuka.cz</code> autoritativní a odpovídá z vlastního zónového souboru (aa, 192.168.1.1). Veřejný resolver se dopracuje od kořene přes zónu <code>cz.</code>, kde naše zóna delegovaná není — dostane NXDOMAIN, nebo data skutečného majitele domény. Interní jména tak platí jen pro klienty, kteří se ptají našeho serveru."]
+        ["Master × slave × forward", "<b>Master</b> má hlavní kopii zóny, kterou upravuje správce. <b>Slave</b> má kopii stáhnutou z mastera a také odpovídá autoritativně. <b>Forward</b> zónu nemá — dotazy na ni jen přeposílá jinému serveru."],
+        ["Typy záznamů", "SOA, NS, A, AAAA, CNAME, MX, PTR, TXT."],
+        ["Účel SOA", "Označuje začátek zóny: kdo je primární server, e-mail správce, verze zóny (serial) a časovače pro slave servery."],
+        ["Kdy se zóna přenáší", "Slave se zeptá mastera na SOA, když dostane zprávu NOTIFY nebo uplyne Refresh. Je-li serial na masteru vyšší, stáhne zónu. Master ji pošle jen adresám z <code>allow-transfer</code>."],
+        ["Refresh, Retry, Expire", "<b>Refresh</b> — jak často se slave sám ptá na změnu. <b>Retry</b> — za jak dlouho to zkusí znovu, když master neodpoví. <b>Expire</b> — jak dlouho slave poskytuje zónu bez spojení s masterem."],
+        ["A × CNAME × MX × NS", "<b>A</b> — IPv4 adresa jména. <b>CNAME</b> — alias jiného jména. <b>MX</b> — poštovní server s prioritou. <b>NS</b> — jmenný server zóny. MX a NS nesmí ukazovat na CNAME."],
+        ["Lokální × veřejný DNS", "Lokální server odpovídá z vlastní zóny (aa, 192.168.1.1). Veřejný resolver hledá v internetu, kde naše zóna zapsaná není — vrátí NXDOMAIN nebo data skutečného majitele domény."]
       ])
     },
     {
       num: "F", en: "Bonus", title: "9. ČÁST F – Rozšiřující úlohy",
-      body: "<p>Pro týmy, které mají hotovo, a pro zájemce. Každou úlohu zakončete kontrolou (<code>named-checkconf</code>, <code>named-checkzone</code>) a ověřením dotazem.</p>",
+      body: "<p>Pro rychlejší týmy a zájemce.</p>",
       checklist: [
         "Vytvoř reverzní zónu pro síť 192.168.1.0/24 a ověř funkčnost PTR záznamů.",
         "Nastav DNS server tak, aby neznámé dotazy přeposílal na veřejný DNS server (např. 8.8.8.8).",
@@ -1412,9 +1340,9 @@ dig @192.168.1.2 www.vyuka.cz +noall +answer
 dig @192.168.1.1 www.seznam.cz +noall +answer
 dig @192.168.1.1 www.seznam.cz +noall +answer      # po několika sekundách: TTL nižší
 `) + answers([
-        ["F1 Reverzní zóna", "Jméno reverzní zóny se tvoří z adresy sítě pozpátku + <code>.in-addr.arpa</code>: síť 192.168.1.0/24 → <code>1.168.192.in-addr.arpa</code>. Záznam <code>2 IN PTR klient.vyuka.cz.</code> je tedy jméno <code>2.1.168.192.in-addr.arpa.</code> Cíl PTR píšeme vždy s koncovou tečkou — jinak by se k němu připojilo jméno reverzní zóny."],
-        ["F2 forward only × first", "S <code>forward only</code> se BIND ptá jen forwarderu; když neodpoví, vrátí SERVFAIL. S <code>forward first</code> (výchozí) to při neúspěchu zkusí sám od kořene. Přeposílání se týká jen jmen, pro která server nemá vlastní (autoritativní) data — zónu vyuka.cz dál obsluhuje sám. Hodí se, když síť nepouští dotazy přímo na kořenové servery (viz podklad školy: chyba REFUSED/nefunkční rekurze přes ISP)."],
-        ["F5 Co ukazuje nižší TTL", "S <code>$TTL 60</code> si každý rekurzivní resolver, který se na vaše záznamy zeptá, pamatuje odpověď nejvýš minutu — pak se musí zeptat znovu. Autoritativní server (primární i sekundární) TTL neodpočítává: na <code>dig @192.168.1.1</code> i <code>@192.168.1.2</code> uvidíte vždy plnou hodnotu ze zóny. Odpočítávání je vidět jen v cache rekurzivního resolveru — tady v cache BINDu na Serveru u cizího jména (www.seznam.cz). Klient s démonem networking vlastní DNS cache nemá. S původními 3600 s by změna záznamu mohla být v cizích cache vidět až po hodině; správci proto před plánovanou změnou adresy TTL dočasně snižují."]
+        ["F1 Reverzní zóna", "Jméno reverzní zóny = adresa sítě pozpátku + <code>.in-addr.arpa</code>: 192.168.1.0/24 → <code>1.168.192.in-addr.arpa</code>."],
+        ["F2 forward only × first", "<code>forward only</code> — ptá se jen forwarderu. <code>forward first</code> — při neúspěchu zkusí hledat sám. Vlastní zónu vyuka.cz server nepřeposílá."],
+        ["F5 Nižší TTL", "S <code>$TTL 60</code> si resolvery pamatují záznam jen minutu, takže se změny projeví rychleji. Autoritativní server vrací vždy plné TTL ze zóny; odpočítávání uvidíte jen v cache (BIND na Serveru u cizího jména)."]
       ])
     }
   ];
@@ -1429,8 +1357,7 @@ dig @192.168.1.1 www.seznam.cz +noall +answer      # po několika sekundách: TT
   ];
 
   var SOURCES = [
-    {title:"BIND 9 Administrator Reference Manual 9.20 — Configuration Reference (ISC)", url:"https://bind9.readthedocs.io/en/stable/reference.html", tag:"official", note:"Typy zón a synonyma master/slave, primaries, allow-transfer (výchozí none), allow-recursion, forward/forwarders, notify, masterfile-format raw, minimal-responses."},
-    {title:"bind9 — NEWS.Debian (Debian, stable)", url:"https://metadata-backend.ftp-master.debian.org/changelogs/main/b/bind9/stable_bind9.NEWS", tag:"official", note:"Debian 1:9.20.5-1: odstraněné default-zones a db.* soubory, změna výchozího allow-transfer."},
+    {title:"BIND 9 Administrator Reference Manual 9.20 — Configuration Reference (ISC)", url:"https://bind9.readthedocs.io/en/stable/reference.html", tag:"official", note:"Typy zón primary/secondary/forward, primaries, allow-transfer (výchozí none), allow-recursion, forward/forwarders, notify, masterfile-format raw, minimal-responses."},
     {title:"Debian Package Tracker — bind9", url:"https://tracker.debian.org/pkg/bind9", tag:"official", note:"Verze BIND v Debianu 13 trixie (řada 9.20)."},
     {title:"named.conf(5) — bind9, Debian 13", url:"https://manpages.debian.org/trixie/bind9/named.conf.5.en.html", tag:"official", note:"Gramatika konfigurace BIND 9.20 (zone type primary/secondary/forward/hint)."},
     {title:"rndc(8) — bind9-utils, Debian 13", url:"https://manpages.debian.org/trixie/bind9-utils/rndc.8.en.html", tag:"official", note:"reload, status, zonestatus, retransfer, notify, dumpdb, flush."},
@@ -1456,7 +1383,7 @@ dig @192.168.1.1 www.seznam.cz +noall +answer      # po několika sekundách: TT
     ["Krok 4 · Dotaz na SOA", "Klient NOTIFY nevěří naslepo: zeptá se primárního serveru ze svého seznamu primaries na záznam SOA zóny vyuka.cz."],
     ["Krok 5 · Odpověď SOA", "Server odpoví záznamem SOA s aktuálním sériovým číslem 2026102302."],
     ["Krok 6 · Porovnání serialu", "Klient porovná číslo Serveru se svým: 2026102302 > 2026102301 — jeho kopie je zastaralá, zónu je potřeba stáhnout. Kdyby bylo číslo stejné, neudělá nic."],
-    ["Krok 7 · Žádost o přenos (AXFR)", "Klient naváže spojení TCP na port 53 a požádá o přenos zóny. Server zkontroluje allow-transfer: adresa 192.168.1.2 je povolená. Z jiné adresy by přenos odmítl (REFUSED) — v BIND 9.20 je bez allow-transfer zakázaný všem."],
+    ["Krok 7 · Žádost o přenos (AXFR)", "Klient naváže spojení TCP na port 53 a požádá o přenos zóny. Server zkontroluje allow-transfer: adresa 192.168.1.2 je povolená. Z jiné adresy by přenos odmítl (REFUSED); bez allow-transfer je zakázaný všem."],
     ["Krok 8 · Přenos zóny", "Server pošle celou zónu — všech 18 záznamů vyuka.cz; přenos začíná a končí záznamem SOA. Má-li BIND historii změn, může poslat jen rozdíl (IXFR)."],
     ["Krok 9 · Uložení na sekundárním serveru", "Klient zónu uloží do /var/cache/bind/db.vyuka.cz v binárním formátu raw a hned ji používá: na dotazy odpovídá s příznakem aa, stejně jako Server."],
     ["Krok 10 · Pojistka: Refresh, Retry, Expire", "Když NOTIFY nedorazí, Klient se na SOA zeptá sám po uplynutí Refresh. Neodpoví-li Server, zkouší to po Retry. Pokud se se Serverem nespojí déle než Expire, zónu přestane poskytovat."]

@@ -1,0 +1,1661 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>12 DHCP server ISC-dhcp-server · Operační systém Linux</title>
+<meta name="description" content="DHCP server ISC-dhcp-server v Debianu 13: průběh DORA, pronájem a jeho obnova (animace), konfigurační soubory /etc/default/isc-dhcp-server, /etc/dhcp/dhcpd.conf a dhcpd.leases, DHCP klient dhclient a ifupdown, vztah k zónovým záznamům DNS, praktická úloha — dynamický rozsah a statická rezervace podle MAC. Kapitola 12, 2 vyučovací hodiny.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================================
+   KAPITOLA 11 — DNS server BIND — Edu-Linux (SPŠ EI Ostrava)
+   Vychází ze sdílené šablony kapitoly/_sablona-kapitoly.html a strukturně
+   z kapitol 9 a 10 — stejné HTML/CSS/vykreslovací JS (SMIL animace s tlačítkem
+   pozastavení, vzorové odpovědi .model-answers v „Zobrazit řešení“).
+   Přehrávač SMIL animace (.video-figure) z kapitoly 10 — zde animace
+   přenosu zóny (NOTIFY → SOA → AXFR), 10 kroků × 3 s.
+   ========================================================================= */
+:root{
+  --bg:#FFFFFF;
+  --surface:#F2F6F8;
+  --surface-2:#E6EEF1;
+  --border:#D7E3E8;
+  --ink:#1E2E38;
+  --ink-soft:#54666F;
+  --ink-faint:#8698A1;
+
+  --robot:#47657D;
+  --robot-deep:#2E4657;
+  --robot-tint:#EAF0F3;
+  --electric:#DBF02A;
+  --electric-deep:#71801A;
+  --electric-tint:#FAFBE6;
+
+  --accent:var(--robot);
+  --accent-ink:var(--robot-deep);
+
+  --good:#3F7455;
+  --good-tint:#E7F1EA;
+  --bad:#B5453B;
+  --bad-tint:#F6E9E7;
+
+  --radius:16px;
+  --radius-lg:20px;
+  --shadow-sm:0 1px 2px rgba(30,46,56,.06), 0 3px 10px rgba(30,46,56,.05);
+  --shadow-md:0 6px 20px rgba(30,46,56,.09), 0 1px 3px rgba(30,46,56,.07);
+
+  --pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Ctext x='0' y='16' font-family='monospace' font-size='14' fill='%2347657D' fill-opacity='0.09'%3E01%3C/text%3E%3Ctext x='36' y='40' font-family='monospace' font-size='14' fill='%2347657D' fill-opacity='0.09'%3E10%3C/text%3E%3Ctext x='0' y='64' font-family='monospace' font-size='14' fill='%2347657D' fill-opacity='0.09'%3E01%3C/text%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"JetBrains Mono","Lilex","Fira Code",Consolas,"SF Mono",Menlo,monospace;
+  font-size:15.5px; line-height:1.68; -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4{font-weight:700; letter-spacing:-.01em; text-wrap:balance; margin:0;}
+p{margin:0 0 1em 0;}
+a{color:inherit;}
+code{font-family:inherit; background:var(--surface); border:1px solid var(--border); border-radius:5px; padding:.05rem .35rem; font-size:.92em; color:var(--robot-deep);}
+.wrap{max-width:940px; margin:0 auto; padding:0 clamp(1rem,4vw,2rem) 5rem;}
+
+/* ---------- header ---------- */
+header.top{
+  border-bottom:2px solid var(--robot); padding:1.6rem clamp(1rem,4vw,1.6rem) 1.5rem; margin:0;
+  background-color:var(--robot-tint); background-image:var(--pattern);
+}
+.top-row{display:flex; align-items:flex-start; gap:1rem; justify-content:space-between; flex-wrap:wrap;}
+.brand-lockup{display:flex; align-items:center; gap:.85rem;}
+.ei-badge{
+  flex:none; width:44px; height:44px; border-radius:12px; background:var(--electric);
+  display:flex; align-items:center; justify-content:center;
+  font-weight:700; font-size:1.3rem; color:var(--robot-deep); letter-spacing:-.03em;
+  box-shadow:var(--shadow-sm);
+}
+.brand-text .brand-name{font-size:.95rem; font-weight:700; color:var(--robot-deep);}
+.brand-text .brand-tag{font-size:.72rem; color:var(--ink-faint); letter-spacing:.02em;}
+.back-link{font-size:.83rem; color:var(--robot-deep); background:#fff; border:1px solid var(--border); border-radius:999px; padding:.4rem .85rem; box-shadow:var(--shadow-sm); text-decoration:none; white-space:nowrap;}
+.back-link:hover{border-color:var(--robot);}
+.chapter-id{margin-top:1.3rem; max-width:760px;}
+.chapter-id .ct{font-size:.75rem; letter-spacing:.09em; text-transform:uppercase; color:var(--robot);}
+.chapter-id h1{font-size:clamp(1.5rem,3.4vw,2.05rem); margin-top:.25rem; color:var(--ink);}
+.chip-row{display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.9rem;}
+.chip{font-size:.76rem; font-weight:600; color:var(--robot-deep); background:#fff; border:1px solid var(--border); box-shadow:var(--shadow-sm); border-radius:999px; padding:.32rem .75rem; white-space:nowrap; display:inline-flex; align-items:center; gap:.35rem;}
+.chip .dot{width:7px; height:7px; border-radius:50%; background:var(--electric); box-shadow:0 0 0 1px var(--electric-deep) inset;}
+
+/* ---------- sticky sub-nav ---------- */
+nav.subnav{
+  position:sticky; top:0; z-index:20; background:rgba(255,255,255,.92); backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--border); box-shadow:0 2px 10px rgba(30,46,56,.05);
+}
+.subnav-inner{max-width:940px; margin:0 auto; padding:.65rem clamp(1rem,4vw,2rem); display:flex; gap:.45rem; overflow-x:auto; scrollbar-width:none;}
+.subnav-inner::-webkit-scrollbar{display:none;}
+.subnav-inner a{
+  flex:none; font-family:inherit; font-size:.83rem; font-weight:600; color:var(--ink-soft);
+  text-decoration:none; padding:.5rem .95rem; border-radius:999px; border:1px solid transparent;
+  display:flex; align-items:center; gap:.45rem; transition:background .15s ease,color .15s ease,border-color .15s ease;
+}
+.subnav-inner a .num{font-size:.72rem; opacity:.8; font-variant-numeric:tabular-nums;}
+.subnav-inner a:hover{background:var(--surface); border-color:var(--border);}
+.subnav-inner a.active{background:var(--robot); color:#fff; border-color:var(--robot); box-shadow:var(--shadow-sm);}
+
+/* ---------- sections ---------- */
+section{margin:3.2rem 0; scroll-margin-top:4.2rem;}
+.eyebrow{display:inline-flex; align-items:center; gap:.4rem; font-size:.72rem; letter-spacing:.1em; text-transform:uppercase; color:var(--robot); font-weight:700; margin-bottom:.5rem;}
+.eyebrow::before{content:""; width:8px; height:8px; border-radius:2px; background:var(--electric); box-shadow:0 0 0 1px var(--robot-deep) inset;}
+.eyebrow .phase-en{color:var(--ink-faint); font-weight:600; text-transform:none; letter-spacing:0; margin-left:.15rem;}
+section > h2{font-size:1.4rem; margin-bottom:.7rem;}
+section h3{font-size:1.05rem; margin:1.7rem 0 .8rem; color:var(--robot-deep);}
+section h4{font-size:.95rem; margin:1.3rem 0 .6rem; color:var(--robot-deep);}
+.lede{color:var(--ink-soft); margin-bottom:1.2rem; max-width:700px;}
+
+/* engage card */
+.engage-card{
+  background:linear-gradient(180deg,#fff,var(--robot-tint)); border:1px solid var(--border); border-left:5px solid var(--electric);
+  border-radius:0 var(--radius-lg) var(--radius-lg) 0; padding:1.5rem 1.6rem; box-shadow:var(--shadow-sm);
+}
+.engage-card .row{display:grid; grid-template-columns:auto 1fr; gap:.15rem 1rem; align-items:baseline; margin-bottom:.9rem;}
+.engage-card .row:last-child{margin-bottom:0;}
+.engage-card .label{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; font-weight:700; color:var(--robot); white-space:nowrap; padding-top:.15rem;}
+.engage-card .val{font-size:.95rem; color:var(--ink);}
+.engage-card .val b{color:var(--accent-ink);}
+.master-strip{
+  margin-top:1.1rem; display:flex; align-items:center; gap:.6rem; font-size:.82rem; color:var(--robot-deep);
+  background:var(--electric-tint); border:1px solid var(--electric); border-radius:var(--radius); padding:.6rem .9rem;
+}
+.master-strip svg{width:18px; height:18px; flex:none; color:var(--electric-deep);}
+
+/* poznámky / callout */
+.callout{margin:1rem 0 1.4rem; font-size:.87rem; color:var(--ink-soft); background:var(--surface); border-radius:var(--radius); padding:.9rem 1.05rem; border-left:3px solid var(--electric);}
+.callout b{color:var(--ink);}
+.callout ul{margin:.6rem 0 0 1.15rem; padding:0;}
+.callout li{margin-bottom:.3rem;}
+
+/* SVG diagramy — zenovský styl, karta s bílým pozadím */
+.svg-figure{margin:1rem 0 1.6rem; border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.2rem 1.3rem 1rem;}
+.svg-figure svg{width:100%; height:auto; display:block;}
+.svg-figure figcaption{margin-top:.8rem; font-size:.82rem; color:var(--ink-faint); text-align:center;}
+.flow-dot{ animation: flowMove 2.6s ease-in-out infinite; transform-origin:center; }
+.flow-dot.rev{ animation-direction:alternate-reverse; }
+@keyframes flowMove{
+  0%{ transform:translateY(0); opacity:.95; }
+  50%{ transform:translateY(-26px); opacity:.35; }
+  100%{ transform:translateY(0); opacity:.95; }
+}
+@keyframes flowMoveDown{
+  0%{ transform:translateY(0); opacity:.95; }
+  50%{ transform:translateY(26px); opacity:.35; }
+  100%{ transform:translateY(0); opacity:.95; }
+}
+.flow-dot.down{ animation-name: flowMoveDown; }
+@keyframes flowMoveRight{
+  0%{ transform:translateX(0); opacity:.25; }
+  15%{ opacity:1; }
+  85%{ opacity:1; }
+  100%{ transform:translateX(64px); opacity:.25; }
+}
+.flow-dot.right{ animation-name: flowMoveRight; animation-duration:2.2s; animation-timing-function:ease-in-out; }
+
+@keyframes flowLongRight{
+  0%{ transform:translateX(0); opacity:.2; }
+  10%{ opacity:1; }
+  90%{ opacity:1; }
+  100%{ transform:translateX(540px); opacity:.2; }
+}
+@keyframes flowLongLeft{
+  0%{ transform:translateX(0); opacity:.2; }
+  10%{ opacity:1; }
+  90%{ opacity:1; }
+  100%{ transform:translateX(-540px); opacity:.2; }
+}
+.flow-dot.longr{ animation-name: flowLongRight; animation-duration:3.4s; animation-timing-function:ease-in-out; }
+.flow-dot.longl{ animation-name: flowLongLeft; animation-duration:3.4s; animation-timing-function:ease-in-out; animation-delay:.9s; }
+
+/* štítky rodin adres (IPv4 / IPv6) */
+.fam{display:inline-block; font-size:.68rem; font-weight:700; letter-spacing:.03em; padding:.08rem .45rem; border-radius:999px; vertical-align:middle; white-space:nowrap;}
+.fam.v4{background:var(--robot-tint); color:var(--robot-deep); border:1px solid var(--robot);}
+.fam.v6{background:var(--electric-tint); color:var(--electric-deep); border:1px solid var(--electric-deep);}
+
+/* guiding questions */
+.gq-list{list-style:none; padding:0; margin:0 0 1.2rem;}
+.gq-list li{position:relative; padding-left:1.6rem; margin-bottom:.55rem; font-size:.93rem; color:var(--ink-soft);}
+.gq-list li::before{content:"?"; position:absolute; left:0; top:-.05rem; color:#fff; background:var(--robot); width:1.1rem; height:1.1rem; border-radius:5px; font-weight:700; font-size:.68rem; display:flex; align-items:center; justify-content:center;}
+
+/* resources / cheat sheet */
+details.cheat{margin:1rem 0 1.4rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); overflow:hidden;}
+details.cheat summary{padding:.75rem 1.05rem; cursor:pointer; font-size:.86rem; font-weight:700; color:var(--accent-ink); list-style:none;}
+details.cheat summary::-webkit-details-marker{display:none;}
+details.cheat summary::before{content:"▸ "; color:var(--electric-deep);}
+details.cheat[open] summary::before{content:"▾ ";}
+details.cheat .cheat-body{padding:0 1.15rem 1.05rem; font-size:.87rem; color:var(--ink-soft);}
+details.cheat ul{margin:.3rem 0 0; padding-left:1.1rem;}
+details.cheat li{margin-bottom:.4rem;}
+details.cheat li a{color:var(--accent-ink); font-weight:600;}
+.src-tag{display:inline-block; font-size:.68rem; font-weight:700; letter-spacing:.03em; text-transform:uppercase; padding:.12rem .45rem; border-radius:999px; margin-left:.4rem; vertical-align:middle;}
+.src-tag.official{background:var(--good-tint); color:var(--good);}
+.src-tag.doc{background:var(--surface-2); color:var(--ink-soft);}
+
+/* tabulky sdílený vzhled */
+.src-table{width:100%; border-collapse:collapse; font-size:.87rem;}
+.src-table th{text-align:left; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint); font-weight:700; padding:.5rem .6rem; border-bottom:2px solid var(--border);}
+.src-table td{padding:.65rem .6rem; border-bottom:1px solid var(--border); vertical-align:top; color:var(--ink-soft);}
+.src-table td a{color:var(--accent-ink); font-weight:600; word-break:break-word;}
+.src-table tr:last-child td{border-bottom:none;}
+.src-table td b{color:var(--ink);}
+
+/* quiz */
+.quiz-box{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.3rem 1.4rem;}
+.quiz-progress{font-size:.8rem; color:var(--ink-faint); margin-bottom:.9rem; font-variant-numeric:tabular-nums;}
+.q{border-top:1px solid var(--border); padding:1.1rem 0;}
+.q:first-of-type{border-top:none; padding-top:0;}
+.q-text{font-weight:700; margin-bottom:.7rem; font-size:.95rem;}
+.opts{display:grid; gap:.5rem;}
+.opt{
+  text-align:left; border:1px solid var(--border); background:#fff; border-radius:var(--radius);
+  padding:.62rem .9rem; font-size:.89rem; cursor:pointer; color:var(--ink); font-family:inherit;
+  transition:border-color .12s ease, background .12s ease;
+}
+.opt:hover{border-color:var(--robot); background:var(--surface);}
+.opt[disabled]{cursor:default;}
+.opt.correct{background:var(--good-tint); border-color:var(--good); color:var(--good);}
+.opt.wrong{background:var(--bad-tint); border-color:var(--bad); color:var(--bad);}
+.explain{margin-top:.6rem; font-size:.85rem; color:var(--ink-soft); background:var(--surface); border-radius:var(--radius); padding:.65rem .85rem; display:none; border-left:3px solid var(--electric);}
+.explain.show{display:block;}
+
+/* ACT: sub-phases */
+.act-phase{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); margin-bottom:1.1rem; overflow:hidden;}
+.act-phase-head{display:flex; align-items:center; gap:.7rem; padding:1rem 1.3rem; background:var(--surface); border-bottom:1px solid var(--border);}
+.act-phase-head .ap-num{flex:none; width:28px; height:28px; border-radius:8px; background:var(--robot); color:#fff; font-weight:800; font-size:.82rem; display:flex; align-items:center; justify-content:center;}
+.act-phase-head h4{font-size:.95rem; margin:0; color:var(--ink);}
+.act-phase-head .ap-en{font-size:.72rem; color:var(--ink-faint); font-weight:600;}
+.act-phase-body{padding:1.1rem 1.3rem 1.3rem; font-size:.92rem; color:var(--ink-soft);}
+.act-phase-body p{margin-bottom:.8rem;}
+
+.checklist{list-style:none; padding:0; margin:.6rem 0 0;}
+.checklist li{display:flex; align-items:flex-start; gap:.65rem; padding:.5rem 0; border-top:1px solid var(--border);}
+.checklist li:first-child{border-top:none;}
+.checklist input[type=checkbox]{margin-top:.2rem; width:16px; height:16px; accent-color:var(--robot); flex:none; cursor:pointer;}
+.checklist label{font-size:.9rem; color:var(--ink); cursor:pointer;}
+.checklist li.done label{color:var(--ink-faint); text-decoration:line-through;}
+
+.progress-row{display:flex; align-items:center; gap:1rem; margin:1rem 0 0; flex-wrap:wrap;}
+.progress-track{flex:1 1 200px; height:10px; border-radius:99px; background:var(--surface-2); overflow:hidden; min-width:140px;}
+.progress-track > span{display:block; height:100%; background:linear-gradient(90deg,var(--robot),var(--electric)); border-radius:99px; transition:width .5s ease; width:0%;}
+.progress-label{font-size:.82rem; font-weight:700; color:var(--robot-deep); white-space:nowrap; font-variant-numeric:tabular-nums;}
+
+.artifact-box{
+  margin-top:1.3rem; display:flex; align-items:flex-start; gap:.7rem; padding:1rem 1.2rem;
+  border:1px dashed var(--robot); border-radius:var(--radius-lg); background:var(--robot-tint);
+}
+.artifact-box svg{width:22px; height:22px; flex:none; color:var(--robot); margin-top:.1rem;}
+.artifact-box .at{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; font-weight:700; color:var(--robot); margin-bottom:.2rem;}
+.artifact-box .av{font-size:.9rem; color:var(--ink);}
+
+/* příkazový blok (terminál) */
+pre.cmdblock{background:var(--robot-deep); color:#EAF3F7; border-radius:var(--radius); padding:.95rem 1.1rem; font-size:.82rem; line-height:1.65; overflow-x:auto; margin:.9rem 0 0;}
+pre.cmdblock code{font-family:inherit; background:none; border:none; padding:0; color:inherit; font-size:1em;}
+pre.cmdblock .c{color:#9FD1C7;}
+
+/* Řešení skryté za tlačítkem — studenti mají nejdřív hledat sami, příkazy jsou jen pro kontrolu */
+details.solution{margin-top:.9rem; border:1px solid var(--electric-deep); border-radius:var(--radius); background:var(--electric-tint); overflow:hidden;}
+details.solution summary{padding:.7rem 1.05rem; cursor:pointer; font-size:.84rem; font-weight:700; color:var(--electric-deep); list-style:none; user-select:none;}
+details.solution summary::-webkit-details-marker{display:none;}
+details.solution summary::before{content:"▸"; margin-right:.4em; display:inline-block;}
+details.solution[open] summary::before{content:"▾";}
+details.solution .solution-body{padding:.15rem 1.05rem 1.05rem;}
+details.solution .solution-body pre.cmdblock{margin-top:.6rem;}
+
+/* Hodnocení — rubrika */
+.rubric-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1.1rem; margin:1.2rem 0 1.6rem;}
+.rubric-card{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.1rem 1.3rem;}
+.rubric-card-head{display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.7rem; padding-bottom:.6rem; border-bottom:1px solid var(--border);}
+.rubric-card-head h4{font-size:.98rem; color:var(--robot-deep); margin:0;}
+.weight-badge{font-size:.72rem; font-weight:700; color:var(--robot-deep); background:var(--robot-tint); border:1px solid var(--border); border-radius:999px; padding:.2rem .6rem; white-space:nowrap;}
+.level-list{list-style:none; margin:0; padding:0; font-size:.86rem; color:var(--ink-soft);}
+.level-list li{padding:.45rem 0; border-top:1px solid var(--border);}
+.level-list li:first-child{border-top:none;}
+.level-list b{color:var(--ink);}
+
+/* reflect & share */
+.reflect-grid{display:grid; gap:1.3rem;}
+.reflect-q p.rq-text{font-size:.93rem; margin-bottom:.5rem; font-weight:700;}
+textarea{
+  width:100%; min-height:74px; border:1px solid var(--border); border-radius:var(--radius); padding:.7rem .9rem;
+  font-family:inherit; font-size:.87rem; color:var(--ink); resize:vertical; background:var(--surface);
+}
+textarea:focus{outline:2px solid var(--electric-deep); outline-offset:1px;}
+.share-note{margin-top:1.2rem; font-size:.83rem; color:var(--ink-soft); background:var(--surface); border-radius:var(--radius); padding:.8rem 1rem; border-left:3px solid var(--electric);}
+
+footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-top:1.2rem; font-size:.8rem; color:var(--ink-faint); display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem;}
+
+@media (max-width:600px){
+  .engage-card .row{grid-template-columns:1fr;}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none!important; transition:none!important;} html{scroll-behavior:auto;} }
+
+/* ---------- doplňky převzaté z kapitoly 9 ---------- */
+/* tlačítko pozastavení animace pod SVG diagramem */
+.anim-toggle{display:block; margin:.6rem auto 0; font-family:inherit; font-size:.76rem; font-weight:600; color:var(--robot-deep); background:#fff; border:1px solid var(--border); border-radius:999px; padding:.3rem .85rem; cursor:pointer;}
+.anim-toggle:hover{border-color:var(--robot); background:var(--surface);}
+
+/* datové tabulky v zadání ACT */
+.data-table{margin:.3rem 0 .4rem;}
+.data-table td{padding:.45rem .6rem;}
+
+
+/* vzorové odpovědi v rozbaleném řešení */
+.model-answers{margin-top:.9rem; background:#fff; border:1px solid var(--border); border-left:3px solid var(--robot); border-radius:var(--radius); padding:.8rem 1rem;}
+.model-answers .ma-head{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; font-weight:700; color:var(--robot); margin:0 0 .4rem;}
+.model-answers dl{margin:0;}
+.model-answers dt{font-weight:700; font-size:.86rem; color:var(--ink); margin-top:.55rem;}
+.model-answers dt:first-child{margin-top:0;}
+.model-answers dd{margin:.15rem 0 0; font-size:.86rem; color:var(--ink-soft);}
+.ap-num{min-width:2rem;}
+.lede code, .callout code, .src-table code, .model-answers code{overflow-wrap:anywhere;}
+
+/* ---------- KAPITOLA 10 — video přehrávač animace DNS dotazu ---------- */
+.video-figure{padding-bottom:1.1rem;}
+.vp-controls{display:flex; align-items:center; gap:.5rem; margin-top:.8rem; flex-wrap:wrap;}
+.vp-btn{font-family:inherit; font-size:.78rem; font-weight:700; color:var(--robot-deep); background:#fff; border:1px solid var(--border); border-radius:999px; padding:.35rem .8rem; cursor:pointer; white-space:nowrap;}
+.vp-btn:hover{border-color:var(--robot); background:var(--surface);}
+.vp-btn.primary{background:var(--robot); color:#fff; border-color:var(--robot);}
+.vp-btn.primary:hover{background:var(--robot-deep);}
+.vp-track{flex:1 1 160px; height:8px; border-radius:99px; background:var(--surface-2); overflow:hidden; cursor:pointer; min-width:120px;}
+.vp-track > span{display:block; height:100%; width:0%; background:linear-gradient(90deg,var(--robot),var(--electric));}
+.vp-time{font-size:.75rem; color:var(--ink-faint); font-variant-numeric:tabular-nums; min-width:5.5em; text-align:right;}
+.vp-steps{display:flex; gap:.3rem; flex-wrap:wrap; margin-top:.7rem;}
+.vp-step{font-family:inherit; width:2rem; height:2rem; border-radius:8px; border:1px solid var(--border); background:#fff; color:var(--ink-soft); font-size:.75rem; font-weight:700; cursor:pointer;}
+.vp-step:hover{border-color:var(--robot);}
+.vp-step.active{background:var(--electric); border-color:var(--electric-deep); color:var(--robot-deep);}
+.vp-caption{margin-top:.8rem; background:var(--surface); border-left:3px solid var(--electric); border-radius:var(--radius); padding:.75rem 1rem; min-height:5.2rem;}
+.vp-caption .vc-title{font-size:.86rem; font-weight:700; color:var(--robot-deep); margin-bottom:.25rem;}
+.vp-caption .vc-text{font-size:.85rem; color:var(--ink-soft);}
+/* rozbor výstupu dig */
+pre.digout{background:#fff; color:var(--ink); border:1px solid var(--border); border-radius:var(--radius); padding:.9rem 1rem; font-size:.78rem; line-height:1.6; overflow-x:auto; margin:.6rem 0 1rem;}
+pre.digout .m{display:inline-block; min-width:1.35rem; height:1.35rem; line-height:1.35rem; text-align:center; border-radius:6px; background:var(--electric); color:var(--robot-deep); font-weight:800; font-size:.7rem; margin-right:.35rem;}
+pre.digout .k{color:var(--robot); font-weight:700;}
+pre.digout .d{color:var(--ink-faint);}
+</style>
+</head>
+<body>
+<div class="wrap" style="padding-left:0;padding-right:0;">
+
+  <header class="top">
+    <div class="wrap" style="padding-bottom:0;">
+      <div class="top-row">
+        <div class="brand-lockup">
+          <div class="ei-badge">ei</div>
+          <div class="brand-text">
+            <div class="brand-name">&lt;spš ei Ostrava&gt;</div>
+            <div class="brand-tag">Střední průmyslová škola elektrotechniky a informatiky</div>
+          </div>
+        </div>
+        <a class="back-link" href="../index.html">← Rozcestník kapitol</a>
+      </div>
+      <div class="chapter-id">
+        <div class="ct" id="ct-label">Edu-Linux · Serverové služby</div>
+        <h1 id="h1-title">Operační systém Linux — DHCP server ISC-dhcp-server</h1>
+        <div class="chip-row" id="chip-row"></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="subnav" aria-label="Části kapitoly">
+    <div class="subnav-inner" id="subnav"></div>
+  </nav>
+
+  <div class="wrap">
+
+    <!-- ENGAGE -->
+    <section id="vyzva">
+      <span class="eyebrow">Engage <span class="phase-en">· Zapojení</span></span>
+      <h2>Výzva</h2>
+      <div class="engage-card" id="engage-card"></div>
+      <div class="master-strip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4a3 3 0 0 0 3 5M17 6h3a3 3 0 0 1-3 5"/><path d="M12 14v3M9 21h6M10 17h4v2a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1Z"/></svg>
+        <span id="master-note">Od kapitoly 6 má Klient Školy X adresu 192.168.1.2 zapsanou ručně v <code>/etc/network/interfaces</code> a DNS servery ručně v <code>/etc/resolv.conf</code>. Pro jeden počítač to jde, pro učebnu s třiceti stanicemi ne. Dnes Server dostane službu <b>DHCP</b> (balík <b>isc-dhcp-server</b>) a začne síťová nastavení rozdávat sám: nejdřív dynamicky z rozsahu, pak Klientovi jeho stálou adresu podle MAC adresy. Na DNS server BIND z kapitoly 11 přitom navážete — DHCP klientům řekne, že se mají ptát právě jeho.</span>
+      </div>
+    </section>
+
+    <!-- INVESTIGATE -->
+    <section id="zkoumani">
+      <span class="eyebrow">Investigate <span class="phase-en">· Zkoumání</span></span>
+      <h2>DHCP — protokol, konfigurační soubory serveru a klienta</h2>
+      <p class="lede"><b>DHCP</b> (Dynamic Host Configuration Protocol, RFC 2131) přiděluje počítačům v síti adresu a další parametry — masku, bránu, DNS servery, doménu. Adresu klient nedostane natrvalo, ale <b>pronajme si ji</b> (lease) na určitou dobu a průběžně pronájem obnovuje. Server <b>dhcpd</b> z balíku <b>isc-dhcp-server</b> vyvíjí ISC, stejná organizace jako BIND. Teorie zabere asi 25 minut, zbytek dvou hodin je praxe. Vše níže platí pro <b>Debian 13 „trixie“</b> (isc-dhcp-server 4.4.3-P1). Postupy byly vyzkoušené se stejnou verzí ISC DHCP serveru i klienta.</p>
+
+      <h3>Badatelské otázky</h3>
+      <ul class="gq-list" id="gq-list"></ul>
+
+      <!-- ===================== A — PROTOKOL ===================== -->
+      <h3>A · Jak klient získá adresu — DORA a pronájem</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Klient bez adresy nemůže poslat dotaz na konkrétní server — neví, kde je, a nemá ani vlastní zdrojovou adresu. Proto začíná <b>broadcastem</b>. Celá výměna má čtyři zprávy, podle začátečních písmen se jí říká <b>DORA</b>: <b>D</b>iscover, <b>O</b>ffer, <b>R</b>equest, <b>A</b>ck. Zprávy jdou přes <b>UDP</b>: klient poslouchá na portu <b>68</b>, server na portu <b>67</b>. Animace ukazuje i to, co se děje po přidělení adresy:</p>
+      <figure class="svg-figure video-figure" id="video-fig">
+<svg id="dora-video" viewBox="0 0 900 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgdt svgdd" font-family="JetBrains Mono, Consolas, monospace">
+<title id="svgdt">Animace: jak Klient získá adresu od DHCP serveru — DISCOVER, OFFER, REQUEST, ACK, obnova, NAK a RELEASE</title>
+<desc id="svgdd">Klient bez adresy pošle broadcastem DHCPDISCOVER. Server vybere volnou adresu z rozsahu 192.168.1.10 až 254 a nabídne ji zprávou DHCPOFFER. Klient o ni požádá broadcastem DHCPREQUEST, server ji potvrdí zprávou DHCPACK s maskou, bránou, DNS servery, doménou a dobou pronájmu a zapíše pronájem do dhcpd.leases. Klient adresu nastaví na kartu a do /etc/resolv.conf. V polovině doby pronájmu pronájem obnoví unicastem. Po přidání rezervace autoritativní server odmítne starou adresu zprávou DHCPNAK a klient začne znovu a dostane 192.168.1.2. Příkazem dhclient -r klient adresu uvolní zprávou DHCPRELEASE.</desc>
+<defs>
+<marker id="da-47657D" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#47657D"/></marker>
+<marker id="da-71801A" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#71801A"/></marker>
+<marker id="da-3F7455" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#3F7455"/></marker>
+<marker id="da-B5453B" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#B5453B"/></marker>
+</defs>
+<text x="450" y="20" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">Pronájem adresy od DHCP serveru — DORA, obnova, NAK a RELEASE</text>
+<rect x="20" y="40" width="290" height="330" rx="16" fill="#FFFFFF" stroke="#71801A" stroke-width="2"/>
+<text x="165" y="66" text-anchor="middle" font-size="14" font-weight="700" fill="#1E2E38">Klient</text>
+<text x="165" y="84" text-anchor="middle" font-size="10" fill="#54666F">dhclient · UDP port 68</text>
+<rect x="38" y="96" width="254" height="26" rx="13" fill="#71801A"/>
+<text x="165" y="113" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">enp0s3 · MAC 00:0c:29:3a:5b:7c</text>
+<rect x="38" y="136" width="254" height="78" rx="10" fill="#FAFBE6" stroke="#71801A" stroke-width="1.4"/>
+<text x="165" y="156" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">IPv4 adresa karty</text>
+<text x="165" y="180" text-anchor="middle" font-size="11.5" font-weight="700" fill="#B5453B" opacity="1">žádná · zdroj 0.0.0.0<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.4987;0.5000;1"/></text>
+<text x="165" y="200" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="1">zatím neví, kdo je server<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.4987;0.5000;1"/></text>
+<text x="165" y="180" text-anchor="middle" font-size="11.5" font-weight="700" fill="#3F7455" opacity="0">192.168.1.10/24<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.5000;0.5013;0.7487;0.7500;1"/></text>
+<text x="165" y="200" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="0">dynamicky z rozsahu<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.5000;0.5013;0.7487;0.7500;1"/></text>
+<text x="165" y="180" text-anchor="middle" font-size="11.5" font-weight="700" fill="#3F7455" opacity="0">192.168.1.10 → 192.168.1.2<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7500;0.7513;0.8737;0.8750;1"/></text>
+<text x="165" y="200" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="0">po NAK: rezervace podle MAC<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7500;0.7513;0.8737;0.8750;1"/></text>
+<text x="165" y="180" text-anchor="middle" font-size="11.5" font-weight="700" fill="#B5453B" opacity="0">uvolněna (dhclient -r)<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8750;0.8763;1"/></text>
+<text x="165" y="200" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="0">karta bez IPv4 adresy<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8750;0.8763;1"/></text>
+<rect x="38" y="226" width="254" height="56" rx="10" fill="#FFFFFF" stroke="#71801A" stroke-width="1.4"/>
+<text x="165" y="245" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">/etc/resolv.conf · brána</text>
+<text x="165" y="266" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="1">původní obsah<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.4987;0.5000;1"/></text>
+<text x="165" y="266" text-anchor="middle" font-size="9.5" font-weight="700" fill="#3F7455" opacity="0">nameserver 192.168.1.1 · .2 · via .1<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.5000;0.5013;0.8737;0.8750;1"/></text>
+<text x="165" y="266" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="0">bez adresy nic nefunguje<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8750;0.8763;1"/></text>
+<rect x="38" y="294" width="254" height="64" rx="10" fill="#2E4657"/>
+<text x="52" y="312" font-size="9" font-weight="700" fill="#9FD1C7">konzole Klienta</text>
+<text x="52" y="332" font-size="9.5" fill="#EAF3F7" opacity="1">$ sudo ifup enp0s3<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.4987;0.5000;1"/></text>
+<text x="52" y="349" font-size="9.5" fill="#EAF3F7" opacity="1">  DHCPDISCOVER … OFFER … ACK<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.4987;0.5000;1"/></text>
+<text x="52" y="332" font-size="9.5" fill="#EAF3F7" opacity="0">  bound to 192.168.1.10<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.5000;0.5013;0.7487;0.7500;1"/></text>
+<text x="52" y="349" font-size="9.5" fill="#EAF3F7" opacity="0">  renewal in 1695 seconds.<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.5000;0.5013;0.7487;0.7500;1"/></text>
+<text x="52" y="332" font-size="9.5" fill="#EAF3F7" opacity="0">$ sudo dhclient -v … enp0s3<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7500;0.7513;0.8737;0.8750;1"/></text>
+<text x="52" y="349" font-size="9.5" fill="#EAF3F7" opacity="0">  DHCPNAK → DHCPDISCOVER<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7500;0.7513;0.8737;0.8750;1"/></text>
+<text x="52" y="332" font-size="9.5" fill="#EAF3F7" opacity="0">$ sudo dhclient -r -v … enp0s3<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8750;0.8763;1"/></text>
+<text x="52" y="349" font-size="9.5" fill="#EAF3F7" opacity="0">  DHCPRELEASE of 192.168.1.2<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8750;0.8763;1"/></text>
+<rect x="590" y="40" width="290" height="330" rx="16" fill="#FFFFFF" stroke="#47657D" stroke-width="2"/>
+<text x="735" y="66" text-anchor="middle" font-size="14" font-weight="700" fill="#1E2E38">Server</text>
+<text x="735" y="84" text-anchor="middle" font-size="10" fill="#54666F">192.168.1.1 · dhcpd · UDP port 67</text>
+<rect x="608" y="96" width="254" height="26" rx="13" fill="#2E4657"/>
+<text x="735" y="113" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">isc-dhcp-server · authoritative</text>
+<rect x="608" y="136" width="254" height="78" rx="10" fill="#EAF0F3" stroke="#47657D" stroke-width="1.4"/>
+<text x="735" y="156" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">/etc/dhcp/dhcpd.conf</text>
+<text x="735" y="178" text-anchor="middle" font-size="10" fill="#1E2E38">range 192.168.1.10 192.168.1.254</text>
+<text x="735" y="200" text-anchor="middle" font-size="10" fill="#54666F" opacity="1">host klient: zatím není<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.7487;0.7500;1"/></text>
+<text x="735" y="200" text-anchor="middle" font-size="10" font-weight="700" fill="#3F7455" opacity="0">host klient → 192.168.1.2<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.7500;0.7513;1"/></text>
+<rect x="608" y="226" width="254" height="56" rx="10" fill="#FFFFFF" stroke="#47657D" stroke-width="1.4"/>
+<text x="735" y="245" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">/var/lib/dhcp/dhcpd.leases</text>
+<text x="735" y="266" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="1">žádný pronájem<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.3737;0.3750;1"/></text>
+<text x="735" y="266" text-anchor="middle" font-size="9.5" font-weight="700" fill="#3F7455" opacity="0">lease 192.168.1.10 · active<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.3750;0.3763;0.7487;0.7500;1"/></text>
+<text x="735" y="266" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="0">rezervace se sem nezapisuje<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.7500;0.7513;1"/></text>
+<rect x="608" y="294" width="254" height="64" rx="10" fill="#FFFFFF" stroke="#47657D" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="622" y="312" font-size="9" font-weight="700" fill="#47657D">rozhodnutí serveru</text>
+<text x="622" y="332" font-size="9.5" fill="#1E2E38" opacity="1">MAC v host { }? ne<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.1237;0.1250;1"/></text>
+<text x="622" y="349" font-size="9.5" font-weight="700" fill="#3F7455" opacity="1">→ první volná z range<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.1237;0.1250;1"/></text>
+<text x="622" y="332" font-size="9.5" fill="#1E2E38" opacity="0">nabízím 192.168.1.10<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1250;0.1263;0.3737;0.3750;1"/></text>
+<text x="622" y="349" font-size="9.5" font-weight="700" fill="#3F7455" opacity="0">na 3600 s (default-lease)<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1250;0.1263;0.3737;0.3750;1"/></text>
+<text x="622" y="332" font-size="9.5" fill="#1E2E38" opacity="0">potvrzeno, zapsáno<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.3750;0.3763;0.6237;0.6250;1"/></text>
+<text x="622" y="349" font-size="9.5" font-weight="700" fill="#3F7455" opacity="0">do dhcpd.leases<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.3750;0.3763;0.6237;0.6250;1"/></text>
+<text x="622" y="332" font-size="9.5" fill="#1E2E38" opacity="0">obnova: tatáž adresa<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6250;0.6263;0.7487;0.7500;1"/></text>
+<text x="622" y="349" font-size="9.5" font-weight="700" fill="#3F7455" opacity="0">nový konec pronájmu<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6250;0.6263;0.7487;0.7500;1"/></text>
+<text x="622" y="332" font-size="9.5" fill="#1E2E38" opacity="0">žádá .10, ale MAC má .2<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7500;0.7513;0.8737;0.8750;1"/></text>
+<text x="622" y="349" font-size="9.5" font-weight="700" fill="#B5453B" opacity="0">→ DHCPNAK (authoritative)<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7500;0.7513;0.8737;0.8750;1"/></text>
+<text x="622" y="332" font-size="9.5" fill="#1E2E38" opacity="0">RELEASE přijat<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8750;0.8763;1"/></text>
+<text x="622" y="349" font-size="9.5" font-weight="700" fill="#3F7455" opacity="0">adresa je volná<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8750;0.8763;1"/></text>
+<path d="M316 150 L584 150" stroke="#47657D" stroke-width="2" fill="none" marker-end="url(#da-47657D)"/>
+<path d="M584 200 L316 200" stroke="#71801A" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#da-71801A)"/>
+<path d="M316 250 L584 250" stroke="#47657D" stroke-width="2" fill="none" marker-end="url(#da-47657D)"/>
+<path d="M584 300 L316 300" stroke="#71801A" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#da-71801A)"/>
+<text x="450" y="141" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38" opacity="1">1 · DHCPDISCOVER · broadcast<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.1237;0.1250;1"/></text>
+<text x="450" y="141" text-anchor="middle" font-size="10" font-weight="400" fill="#9AA9B1" opacity="0">DHCPDISCOVER · broadcast<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1250;0.1263;0.8737;0.8750;1"/></text>
+<text x="450" y="141" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38" opacity="0">8 · DHCPRELEASE · unicast<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8750;0.8763;1"/></text>
+<text x="450" y="191" text-anchor="middle" font-size="10" font-weight="400" fill="#9AA9B1" opacity="1">DHCPOFFER<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.1237;0.1250;1"/></text>
+<text x="450" y="191" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38" opacity="0">2 · DHCPOFFER 192.168.1.10<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1250;0.1263;0.2487;0.2500;1"/></text>
+<text x="450" y="191" text-anchor="middle" font-size="10" font-weight="400" fill="#9AA9B1" opacity="0">DHCPOFFER<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.2500;0.2513;1"/></text>
+<text x="450" y="241" text-anchor="middle" font-size="10" font-weight="400" fill="#9AA9B1" opacity="1">DHCPREQUEST<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.2487;0.2500;1"/></text>
+<text x="450" y="241" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38" opacity="0">3 · DHCPREQUEST · broadcast<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.2500;0.2513;0.3737;0.3750;1"/></text>
+<text x="450" y="241" text-anchor="middle" font-size="10" font-weight="400" fill="#9AA9B1" opacity="0">DHCPREQUEST<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.3750;0.3763;0.6237;0.6250;1"/></text>
+<text x="450" y="241" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38" opacity="0">6 · DHCPREQUEST · unicast (T1)<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6250;0.6263;0.7487;0.7500;1"/></text>
+<text x="450" y="241" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38" opacity="0">7 · DHCPREQUEST 192.168.1.10<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7500;0.7513;0.8737;0.8750;1"/></text>
+<text x="450" y="241" text-anchor="middle" font-size="10" font-weight="400" fill="#9AA9B1" opacity="0">DHCPREQUEST<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8750;0.8763;1"/></text>
+<text x="450" y="291" text-anchor="middle" font-size="10" font-weight="400" fill="#9AA9B1" opacity="1">DHCPACK · DHCPNAK<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.3737;0.3750;1"/></text>
+<text x="450" y="291" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38" opacity="0">4 · DHCPACK + parametry<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.3750;0.3763;0.4987;0.5000;1"/></text>
+<text x="450" y="291" text-anchor="middle" font-size="10" font-weight="400" fill="#9AA9B1" opacity="0">DHCPACK · DHCPNAK<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.5000;0.5013;0.6237;0.6250;1"/></text>
+<text x="450" y="291" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38" opacity="0">6 · DHCPACK · nový konec<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6250;0.6263;0.7487;0.7500;1"/></text>
+<text x="450" y="291" text-anchor="middle" font-size="10" font-weight="700" fill="#B5453B" opacity="0">7 · DHCPNAK · odmítnuto<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7500;0.7513;0.8737;0.8750;1"/></text>
+<text x="450" y="291" text-anchor="middle" font-size="10" font-weight="400" fill="#9AA9B1" opacity="0">DHCPACK · DHCPNAK<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8750;0.8763;1"/></text>
+<text x="450" y="333" text-anchor="middle" font-size="9.5" fill="#54666F">číslo = krok animace</text>
+<circle r="6" fill="#47657D" opacity="0"><animateMotion dur="24.0s" repeatCount="indefinite" path="M316 150 L584 150" keyPoints="0;0;1;1" keyTimes="0;0.0187;0.0938;1" calcMode="linear"/><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.0181;0.0187;0.0938;0.0950;1"/></circle>
+<circle r="6" fill="#71801A" opacity="0"><animateMotion dur="24.0s" repeatCount="indefinite" path="M584 200 L316 200" keyPoints="0;0;1;1" keyTimes="0;0.1437;0.2188;1" calcMode="linear"/><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1430;0.1437;0.2188;0.2200;1"/></circle>
+<circle r="6" fill="#47657D" opacity="0"><animateMotion dur="24.0s" repeatCount="indefinite" path="M316 250 L584 250" keyPoints="0;0;1;1" keyTimes="0;0.2687;0.3438;1" calcMode="linear"/><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.2681;0.2687;0.3438;0.3451;1"/></circle>
+<circle r="7" fill="#3F7455" opacity="0"><animateMotion dur="24.0s" repeatCount="indefinite" path="M584 300 L316 300" keyPoints="0;0;1;1" keyTimes="0;0.3937;0.4688;1" calcMode="linear"/><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.3931;0.3937;0.4688;0.4701;1"/></circle>
+<circle r="6" fill="#47657D" opacity="0"><animateMotion dur="24.0s" repeatCount="indefinite" path="M316 250 L584 250" keyPoints="0;0;1;1" keyTimes="0;0.6312;0.6813;1" calcMode="linear"/><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6305;0.6312;0.6813;0.6825;1"/></circle>
+<circle r="7" fill="#3F7455" opacity="0"><animateMotion dur="24.0s" repeatCount="indefinite" path="M584 300 L316 300" keyPoints="0;0;1;1" keyTimes="0;0.6875;0.7375;1" calcMode="linear"/><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6868;0.6875;0.7375;0.7388;1"/></circle>
+<circle r="6" fill="#47657D" opacity="0"><animateMotion dur="24.0s" repeatCount="indefinite" path="M316 250 L584 250" keyPoints="0;0;1;1" keyTimes="0;0.7562;0.8063;1" calcMode="linear"/><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7555;0.7562;0.8063;0.8075;1"/></circle>
+<circle r="7" fill="#B5453B" opacity="0"><animateMotion dur="24.0s" repeatCount="indefinite" path="M584 300 L316 300" keyPoints="0;0;1;1" keyTimes="0;0.8125;0.8625;1" calcMode="linear"/><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.8118;0.8125;0.8625;0.8638;1"/></circle>
+<circle r="6" fill="#47657D" opacity="0"><animateMotion dur="24.0s" repeatCount="indefinite" path="M316 150 L584 150" keyPoints="0;0;1;1" keyTimes="0;0.8938;0.9688;1" calcMode="linear"/><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.8931;0.8938;0.9688;0.9700;1"/></circle>
+<rect x="36" y="132" width="258" height="86" rx="13" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.1237;0.1250;1"/></rect>
+<rect x="604" y="132" width="262" height="86" rx="13" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1250;0.1263;0.2487;0.2500;1"/></rect>
+<rect x="604" y="222" width="262" height="64" rx="13" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.3750;0.3763;0.4987;0.5000;1"/></rect>
+<rect x="34" y="132" width="262" height="154" rx="13" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.5000;0.5013;0.6237;0.6250;1"/></rect>
+<rect x="604" y="290" width="262" height="72" rx="13" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6250;0.6263;0.7487;0.7500;1"/></rect>
+<rect x="604" y="132" width="262" height="86" rx="13" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7500;0.7513;0.8737;0.8750;1"/></rect>
+<rect x="34" y="132" width="262" height="86" rx="13" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8750;0.8763;1"/></rect>
+<text x="20" y="398" font-size="10.5" font-weight="700" fill="#1E2E38">Časovače pronájmu (RFC 2131) pro default-lease-time 3600 s:</text>
+<rect x="20" y="408" width="260" height="46" rx="12" fill="#FFFFFF" stroke="#47657D" stroke-width="1.4"/>
+<text x="150" y="427" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">T1 = 50 % · 1800 s</text>
+<text x="150" y="444" text-anchor="middle" font-size="9.5" fill="#54666F">obnova u svého serveru (unicast)</text>
+<rect x="320" y="408" width="260" height="46" rx="12" fill="#FFFFFF" stroke="#47657D" stroke-width="1.4"/>
+<text x="450" y="427" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">T2 = 87,5 % · 3150 s</text>
+<text x="450" y="444" text-anchor="middle" font-size="9.5" fill="#54666F">obnova u kteréhokoli (broadcast)</text>
+<rect x="620" y="408" width="260" height="46" rx="12" fill="#FFFFFF" stroke="#47657D" stroke-width="1.4"/>
+<text x="750" y="427" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">konec · 3600 s</text>
+<text x="750" y="444" text-anchor="middle" font-size="9.5" fill="#54666F">adresu musí přestat používat</text>
+<path d="M282 431 L316 431" stroke="#C9D6DC" stroke-width="1.6"/>
+<path d="M582 431 L616 431" stroke="#C9D6DC" stroke-width="1.6"/>
+<rect x="16" y="404" width="868" height="54" rx="15" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6250;0.6263;0.7487;0.7500;1"/></rect>
+<path d="M20 478 L60 478" stroke="#47657D" stroke-width="2"/>
+<text x="68" y="482" font-size="9.5" fill="#1E2E38"><tspan font-weight="700">Klient → Server</tspan> (na port 67)</text>
+<path d="M330 478 L370 478" stroke="#71801A" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="378" y="482" font-size="9.5" fill="#1E2E38"><tspan font-weight="700">Server → Klient</tspan> (na port 68)</text>
+<text x="880" y="482" text-anchor="end" font-size="9.5" fill="#54666F">UDP · RFC 2131 · RFC 2132</text>
+<rect x="20" y="500" width="860" height="44" rx="10" fill="#2E4657"/>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="1" xml:space="preserve">1 · Klient bez adresy volá broadcastem: „Je tu nějaký DHCP server?“<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.1237;0.1250;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">2 · Server najde volnou adresu v range a nabídne ji: DHCPOFFER<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1250;0.1263;0.2487;0.2500;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">3 · Klient o nabídnutou adresu požádá — opět broadcastem<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.2500;0.2513;0.3737;0.3750;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">4 · Server potvrdí a pošle parametry; pronájem zapíše do dhcpd.leases<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.3750;0.3763;0.4987;0.5000;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">5 · dhclient-script nastaví adresu, bránu a /etc/resolv.conf<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.5000;0.5013;0.6237;0.6250;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">6 · V polovině doby pronájmu (T1) Klient pronájem obnoví<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6250;0.6263;0.7487;0.7500;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">7 · Po přidání rezervace: autoritativní server starou adresu odmítne<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7500;0.7513;0.8737;0.8750;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">8 · dhclient -r: Klient adresu vrátí serveru a odebere ji z karty<animate attributeName="opacity" dur="24.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8750;0.8763;1"/></text>
+</svg>
+        <div class="vp-controls">
+          <button type="button" class="vp-btn primary" id="vp-play" aria-pressed="false">⏸ Pauza</button>
+          <button type="button" class="vp-btn" id="vp-prev" aria-label="Předchozí krok">⏮</button>
+          <button type="button" class="vp-btn" id="vp-next" aria-label="Další krok">⏭</button>
+          <button type="button" class="vp-btn" id="vp-restart">↺ Od začátku</button>
+          <div class="vp-track" id="vp-track" title="Klikněte pro posun"><span id="vp-bar"></span></div>
+          <span class="vp-time" id="vp-time">0:00 / 0:24</span>
+        </div>
+        <div class="vp-steps" id="vp-steps"></div>
+        <div class="vp-caption" aria-live="polite"><div class="vc-title" id="vp-title"></div><div class="vc-text" id="vp-text"></div></div>
+        <figcaption>Obr. 1 — Pronájem adresy od DHCP serveru, 8 kroků po 3 s. Plnou čarou zprávy Klienta, čárkovaně zprávy Serveru. Krokovat můžete tlačítky nebo čísly pod obrázkem.</figcaption>
+      </figure>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Zpráva</th><th>Kdo → komu</th><th>K čemu slouží</th></tr></thead>
+          <tbody>
+            <tr><td><b>DHCPDISCOVER</b></td><td>klient → broadcast</td><td>hledání serveru; zdroj 0.0.0.0, ve zprávě je MAC adresa klienta</td></tr>
+            <tr><td><b>DHCPOFFER</b></td><td>server → klient</td><td>nabídka adresy (pole <i>yiaddr</i>) a parametrů</td></tr>
+            <tr><td><b>DHCPREQUEST</b></td><td>klient → broadcast / server</td><td>žádost o nabídnutou adresu; také obnova pronájmu (unicast) a žádost o starou adresu po restartu</td></tr>
+            <tr><td><b>DHCPACK</b></td><td>server → klient</td><td>potvrzení a parametry — teprve teď smí klient adresu použít</td></tr>
+            <tr><td><b>DHCPNAK</b></td><td>server → klient</td><td>odmítnutí: požadovaná adresa do sítě nepatří nebo patří někomu jinému — klient začne znovu</td></tr>
+            <tr><td><b>DHCPRELEASE</b></td><td>klient → server</td><td>klient pronájem předčasně vrací (<code>dhclient -r</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p style="margin-bottom:0;"><b>Broadcast nepřejde router.</b> DHCP server proto musí stát ve stejné síti jako klienti (nebo jim zprávy přeposílá <i>relay agent</i>). Server Školy X má dvě karty: intranet 192.168.1.0/24 a kartu do školní sítě, kde už jeden DHCP server běží — ten, od kterého Server dostává adresu. <b>Vlastní DHCP server smí poslouchat jen na intranetové kartě.</b> Kdyby odpovídal i do školní sítě, rozdával by cizím počítačům špatné adresy a jako <code>authoritative</code> by jim odmítal i ty správné.</p>
+      </div>
+
+      <!-- ===================== B — ISC DHCP V DEBIANU 13 ===================== -->
+      <h3>B · ISC DHCP v Debianu 13 — balíky, služba, soubory</h3>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Co</th><th>V Debianu 13</th><th>Poznámka</th></tr></thead>
+          <tbody>
+            <tr><td><b>Balík serveru</b></td><td><code>isc-dhcp-server</code> (4.4.3-P1)</td><td>démon <code>dhcpd</code>, služba <code>isc-dhcp-server</code>; nástroje <code>dhcp-lease-list</code>, <code>omshell</code></td></tr>
+            <tr><td><b>Balík klienta</b></td><td><code>isc-dhcp-client</code></td><td>program <code>dhclient</code> a skript <code>dhclient-script</code>, který nastavení zapisuje do systému</td></tr>
+            <tr><td><b>Výběr rozhraní</b></td><td><code>/etc/default/isc-dhcp-server</code></td><td><code>INTERFACESv4="…"</code> — na kterých kartách dhcpd poslouchá. Když zůstane prázdné, spustí se server pro IPv4 i IPv6 na všech kartách.</td></tr>
+            <tr><td><b>Konfigurace serveru</b></td><td><code>/etc/dhcp/dhcpd.conf</code></td><td>globální volby, podsítě, rozsahy, rezervace; soubor z balíku je jen ukázka s komentáři</td></tr>
+            <tr><td><b>Pronájmy serveru</b></td><td><code>/var/lib/dhcp/dhcpd.leases</code></td><td>databáze přidělených adres; zapisuje ji dhcpd, ručně se neupravuje</td></tr>
+            <tr><td><b>Konfigurace klienta</b></td><td><code>/etc/dhcp/dhclient.conf</code></td><td>co klient posílá (<code>send host-name</code>) a o co žádá (<code>request …</code>); <code>supersede</code> a <code>prepend</code> přepíšou hodnoty od serveru</td></tr>
+            <tr><td><b>Pronájmy klienta</b></td><td><code>/var/lib/dhcp/dhclient.enp0s3.leases</code></td><td>co klient od serveru dostal (při spuštění přes ifupdown; ruční <code>dhclient</code> bez voleb používá <code>dhclient.leases</code>)</td></tr>
+            <tr><td><b>Log</b></td><td><code>journalctl</code></td><td>Debian 13 ve výchozí instalaci nemá rsyslog, a proto ani <code>/var/log/syslog</code>. Server: <code>journalctl -u isc-dhcp-server</code>, klient: <code>journalctl -t dhclient</code>.</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p><b>ISC DHCP je „na dožití“.</b> ISC ukončila vývoj ISC DHCP v roce 2022 (poslední verze 4.4.3-P1) a doporučuje nástupce <b>Kea</b>. Poznámky k vydání Debianu 13 označují sadu isc-dhcp za zastaralou (deprecated): jako náhradu serveru uvádějí Kea, jako náhradu klienta pro ifupdown balík <b>dhcpcd-base</b>. V Debianu 13 je ale isc-dhcp-server stále k dispozici, má přehlednou konfiguraci a principy (podsíť, rozsah, pronájem, rezervace podle MAC) jsou v Kea stejné — mění se hlavně formát souboru (JSON v <code>/etc/kea/kea-dhcp4.conf</code>). Proto se na něm učíme.</p>
+        <p style="margin-bottom:0;"><b>Na Serveru už jeden DHCP klient běží</b> — dhclient na kartě do školní sítě (kapitoly 5 a 6). Server je tedy klientem školního DHCP serveru a zároveň DHCP serverem pro intranet. Proto je tak důležité <code>INTERFACESv4</code>.</p>
+      </div>
+
+      <!-- ===================== C — dhcpd.conf ===================== -->
+      <h3>C · Konfigurační soubor serveru /etc/dhcp/dhcpd.conf</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Soubor má <b>globální část</b> (platí pro všechny), deklarace <b>subnet</b> (co platí v podsíti) a deklarace <b>host</b> (konkrétní počítač podle MAC adresy). Každý příkaz končí středníkem, bloky jsou ve složených závorkách, komentář začíná <code>#</code>. Vnitřnější blok může globální hodnotu přepsat.</p>
+      <figure class="svg-figure">
+<svg viewBox="0 0 900 350" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgct svgcd" font-family="JetBrains Mono, Consolas, monospace">
+<title id="svgct">Struktura dhcpd.conf a jak server vybere adresu</title>
+<desc id="svgcd">Vlevo vnořené části souboru: globální volby, deklarace subnet s rozsahem a bránou a deklarace host s MAC adresou a pevnou adresou. Vpravo rozhodování serveru: přijde DHCPDISCOVER s MAC adresou; když je MAC v některé deklaraci host, server dá pevnou adresu 192.168.1.2, která se v dhcpd.leases neeviduje; když není, dá volnou adresu z rozsahu a zapíše pronájem do dhcpd.leases.</desc>
+<defs><marker id="ca" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#47657D"/></marker></defs>
+<rect x="20" y="20" width="410" height="300" rx="16" fill="#FFFFFF" stroke="#47657D" stroke-width="2"/>
+<text x="40" y="46" font-size="11" font-weight="700" fill="#1E2E38">globální část</text>
+<text x="40" y="68" font-size="10" fill="#1E2E38">option domain-name "vyuka.cz";</text>
+<text x="40" y="86" font-size="10" fill="#1E2E38">option domain-name-servers …;</text>
+<text x="40" y="104" font-size="10" fill="#1E2E38">default-lease-time · max-lease-time</text>
+<text x="40" y="122" font-size="10" fill="#1E2E38">authoritative;</text>
+<rect x="40" y="138" width="370" height="78" rx="12" fill="#EAF0F3" stroke="#47657D" stroke-width="1.4"/>
+<text x="56" y="160" font-size="10.5" font-weight="700" fill="#1E2E38">subnet 192.168.1.0 netmask 255.255.255.0 {</text>
+<text x="72" y="180" font-size="10" fill="#1E2E38">range 192.168.1.10 192.168.1.254;</text>
+<text x="72" y="198" font-size="10" fill="#1E2E38">option routers 192.168.1.1;  }</text>
+<rect x="40" y="230" width="370" height="76" rx="12" fill="#FAFBE6" stroke="#71801A" stroke-width="1.4"/>
+<text x="56" y="252" font-size="10.5" font-weight="700" fill="#1E2E38">host klient {</text>
+<text x="72" y="272" font-size="10" fill="#1E2E38">hardware ethernet 00:0c:29:3a:5b:7c;</text>
+<text x="72" y="290" font-size="10" fill="#1E2E38">fixed-address 192.168.1.2;  }</text>
+<rect x="500" y="20" width="360" height="46" rx="12" fill="#2E4657"/>
+<text x="680" y="40" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">přišel DHCPDISCOVER</text>
+<text x="680" y="56" text-anchor="middle" font-size="9.5" fill="#EAF3F7">z MAC 00:0c:29:3a:5b:7c</text>
+<path d="M680 68 L680 102" stroke="#47657D" stroke-width="2" marker-end="url(#ca)"/>
+<rect x="550" y="106" width="260" height="46" rx="12" fill="#FFFFFF" stroke="#47657D" stroke-width="1.6"/>
+<text x="680" y="126" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">je MAC v některém</text>
+<text x="680" y="142" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">host { … } ?</text>
+<path d="M610 154 L575 196" stroke="#3F7455" stroke-width="2" marker-end="url(#ca)"/>
+<path d="M750 154 L785 196" stroke="#47657D" stroke-width="2" marker-end="url(#ca)"/>
+<text x="566" y="178" text-anchor="end" font-size="10" font-weight="700" fill="#3F7455">ano</text>
+<text x="794" y="178" font-size="10" font-weight="700" fill="#47657D">ne</text>
+<rect x="470" y="200" width="200" height="106" rx="12" fill="#FAFBE6" stroke="#71801A" stroke-width="1.4"/>
+<text x="570" y="222" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">rezervace</text>
+<text x="570" y="244" text-anchor="middle" font-size="10" fill="#1E2E38">fixed-address</text>
+<text x="570" y="260" text-anchor="middle" font-size="10" font-weight="700" fill="#3F7455">192.168.1.2</text>
+<text x="570" y="282" text-anchor="middle" font-size="9.5" fill="#54666F">v dhcpd.leases</text>
+<text x="570" y="296" text-anchor="middle" font-size="9.5" fill="#54666F">se neeviduje</text>
+<rect x="690" y="200" width="190" height="106" rx="12" fill="#EAF0F3" stroke="#47657D" stroke-width="1.4"/>
+<text x="785" y="222" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">dynamicky</text>
+<text x="785" y="244" text-anchor="middle" font-size="10" fill="#1E2E38">volná adresa z range</text>
+<text x="785" y="260" text-anchor="middle" font-size="10" font-weight="700" fill="#47657D">.10 – .254</text>
+<text x="785" y="282" text-anchor="middle" font-size="9.5" fill="#54666F">pronájem zapíše</text>
+<text x="785" y="296" text-anchor="middle" font-size="9.5" fill="#54666F">do dhcpd.leases</text>
+<text x="450" y="340" text-anchor="middle" font-size="10" fill="#54666F">Rezervace leží MIMO range — jinak by tutéž adresu mohl server dát dynamicky jinému počítači.</text>
+</svg>
+        <figcaption>Obr. 2 — Části souboru <code>dhcpd.conf</code> (vlevo) a jak dhcpd vybere adresu pro příchozí žádost (vpravo).</figcaption>
+      </figure>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Příkaz v dhcpd.conf</th><th>Význam</th><th>Hodnota pro Školu X · poznámka</th></tr></thead>
+          <tbody>
+            <tr><td><code>option domain-name "…";</code></td><td>doména, kterou klient dostane (v <code>/etc/resolv.conf</code> jako <code>domain</code> a <code>search</code>)</td><td><code>"vyuka.cz"</code> — v uvozovkách, bez mezery uvnitř</td></tr>
+            <tr><td><code>option domain-name-servers …;</code></td><td>DNS servery pro klienty, oddělené čárkou</td><td><code>192.168.1.1, 192.168.1.2</code> — primární a sekundární BIND z kapitoly 11</td></tr>
+            <tr><td><code>default-lease-time N;</code></td><td>doba pronájmu v sekundách, když klient o žádnou nepožádá</td><td>výchozí 43 200 s (12 h); my <code>3600</code></td></tr>
+            <tr><td><code>max-lease-time N;</code></td><td>nejdelší doba, kterou server povolí, i když klient chce víc</td><td>výchozí 86 400 s (24 h); my <code>7200</code></td></tr>
+            <tr><td><code>authoritative;</code></td><td>server je pro tuto síť <b>ten pravý</b> — na žádost o cizí či neplatnou adresu odpoví DHCPNAK</td><td>bez něj žádosti o neznámé adresy mlčky ignoruje; manuálová stránka doporučuje psát ho na začátek souboru</td></tr>
+            <tr><td><code>subnet A netmask M { … }</code></td><td>deklarace podsítě</td><td>musí existovat pro síť <b>každé karty, na které dhcpd poslouchá</b> — jinak se server nespustí (<i>No subnet declaration for …</i>)</td></tr>
+            <tr><td><code>range OD DO;</code></td><td>rozsah adres pro dynamické přidělování</td><td><code>192.168.1.10 192.168.1.254</code> — mimo něj zůstává .1 (Server) a .2 (rezervace)</td></tr>
+            <tr><td><code>option routers …;</code></td><td>výchozí brána klientů</td><td><code>192.168.1.1</code> — bez ní Klient po přechodu na DHCP ztratí cestu do internetu</td></tr>
+            <tr><td><code>option broadcast-address …;</code></td><td>broadcastová adresa sítě</td><td><code>192.168.1.255</code></td></tr>
+            <tr><td><code>host JMÉNO { … }</code></td><td>deklarace konkrétního počítače</td><td>JMÉNO je jen popisek v konfiguraci</td></tr>
+            <tr><td><code>hardware ethernet MAC;</code></td><td>podle čeho server počítač pozná</td><td>MAC adresa karty Klienta z <code>ip link show</code></td></tr>
+            <tr><td><code>fixed-address IP;</code></td><td>pevná adresa pro tento počítač (statická rezervace)</td><td><code>192.168.1.2</code> — musí patřit do podsítě, ve které klient žádá</td></tr>
+            <tr><td><code>option host-name "…";</code></td><td>jméno počítače, které server klientovi pošle</td><td><code>"klient"</code>; s doménou vyuka.cz dává <code>klient.vyuka.cz</code>. Totéž zařídí <code>use-host-decl-names on;</code> (použije JMÉNO z <code>host</code>).</td></tr>
+            <tr><td><code>ddns-update-style none;</code></td><td>bez dynamických aktualizací DNS</td><td>DDNS je rozšíření, viz část E</td></tr>
+            <tr><td><code>log-facility local7;</code></td><td>pod jakou kategorií (facility) dhcpd loguje</td><td>výchozí <code>daemon</code>; v journalu je log vidět v obou případech</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p><b>Tři věci, které se snadno přehlédnou:</b></p>
+        <ul>
+          <li><b>Rezervace mimo rozsah.</b> Deklarace <code>host</code> s <code>fixed-address</code> adresu z <code>range</code> nevyjme. Kdyby 192.168.1.2 ležela v rozsahu, mohl by ji server přidělit dynamicky jinému počítači. Proto rozsah začíná až od .10.</li>
+          <li><b>Rezervace se nezapisuje do dhcpd.leases.</b> Pevné adresy server bere přímo z konfigurace — v databázi pronájmů je Klient vidět jen tehdy, když dostal adresu dynamicky.</li>
+          <li><b>Klient si pamatuje starou adresu.</b> Po restartu nejdřív žádá o adresu ze svého souboru pronájmů. Když mezitím přibyla rezervace, server s <code>authoritative</code> odpoví DHCPNAK a klient začne znovu od DISCOVER (animace, krok 7).</li>
+        </ul>
+      </div>
+
+      <!-- ===================== D — DHCP KLIENT ===================== -->
+      <h3>D · Konfigurace DHCP klienta v Debianu</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Na vašich strojích spravuje síť démon <b>networking</b> (ifupdown). Kartu na DHCP přepnete v <code>/etc/network/interfaces</code> slovem <code>dhcp</code> místo <code>static</code> — adresu, bránu ani DNS už nepíšete. Při <code>ifup</code> pak ifupdown spustí DHCP klienta <code>dhclient</code>:</p>
+      <pre class="digout"><span class="k">auto enp0s3</span>
+<span class="k">iface enp0s3 inet dhcp</span>          <span class="d"># místo: inet static + address + gateway</span>
+
+<span class="d"># takto spouští dhclient ifupdown (zjistíte příkazem  ps -C dhclient -o args=)</span>
+dhclient -4 -v -i <span class="m">1</span>-pf /run/dhclient.enp0s3.pid <span class="m">2</span>-lf /var/lib/dhcp/dhclient.enp0s3.leases -I -df … enp0s3</pre>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Příkaz / soubor</th><th>Co dělá</th><th>Poznámka</th></tr></thead>
+          <tbody>
+            <tr><td><code>dhclient -v KARTA</code></td><td>získá pronájem a vypíše průběh (DISCOVER, OFFER, REQUEST, ACK); pak běží na pozadí a pronájem obnovuje</td><td><code>-v</code> = verbose (podrobný výpis), <code>-1</code> = jen jeden pokus</td></tr>
+            <tr><td><code>dhclient -r KARTA</code></td><td>pošle DHCPRELEASE, odebere adresu z karty a ukončí běžící dhclient</td><td>který dhclient ukončí, pozná z <b>PID souboru</b> <span class="m">1</span></td></tr>
+            <tr><td><code>dhclient -x</code></td><td>ukončí dhclient <b>bez</b> uvolnění pronájmu</td><td>adresa zůstane serverem rezervovaná do konce pronájmu</td></tr>
+            <tr><td><code>-pf</code> · <code>-lf</code></td><td>PID soubor · soubor pronájmů</td><td>bez nich dhclient použije <code>/run/dhclient.pid</code> a <code>/var/lib/dhcp/dhclient.leases</code> — <b>jiné</b> soubory než ifupdown</td></tr>
+            <tr><td><code>dhclient-script</code></td><td>zapíše dostané údaje do systému: adresu a bránu na kartu, <code>/etc/resolv.conf</code> (domain, search, nameserver)</td><td>jméno počítače změní, jen když je prázdné nebo <code>localhost</code> — Klientův <code>klient</code> z kapitoly 5 zůstane</td></tr>
+            <tr><td><code>/etc/dhcp/dhclient.conf</code></td><td>chování klienta: <code>send host-name = gethostname();</code>, <code>request …</code>, <code>supersede</code>, <code>prepend</code></td><td>výchozí soubor žádá mj. o domain-name, domain-name-servers a host-name</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p><b>Past: <code>dhclient -r</code> bez parametrů.</b> Když kartu nahodil ifupdown, běží dhclient s PID souborem <code>/run/dhclient.enp0s3.pid</code>. Holé <code>dhclient -r</code> hledá <code>/run/dhclient.pid</code>, ifupdownova dhclienta nenajde a pronájem neuvolní — adresa na kartě zůstane. Holé <code>dhclient -v</code> pak spustí <b>druhého</b> dhclienta s vlastním souborem pronájmů. Vyzkoušeno: po <code>dhclient -r</code> bez parametrů zůstala adresa i původní dhclient beze změny. Proto v Řešení používejte stejné <code>-pf</code> a <code>-lf</code> jako ifupdown, nebo celé rozhraní restartujte příkazy <code>ifdown</code> a <code>ifup</code>.</p>
+        <p style="margin-bottom:0;"><b>Pracujte na konzoli VMware, ne přes SSH.</b> Při <code>ifdown</code> nebo <code>dhclient -r</code> Klient ztratí adresu a SSH spojení spadne.</p>
+      </div>
+
+      <!-- ===================== E — ZÓNOVÉ ZÁZNAMY A DHCP ===================== -->
+      <h3>E · Typy zónových záznamů a jejich vztah k DHCP</h3>
+      <p class="lede" style="margin-bottom:.9rem;">DHCP rozdává adresy, DNS překládá jména. Aby příkaz <code>dig klient.vyuka.cz</code> vrátil skutečnou adresu Klienta, musí záznam v zóně <code>vyuka.cz</code> (kapitola 11) odpovídat tomu, co přidělil DHCP server. Připomeňte si typy záznamů a to, které z nich se DHCP týkají:</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Záznam</th><th>Co nese</th><th>Příklad ve vyuka.cz</th><th>Vztah k DHCP</th></tr></thead>
+          <tbody>
+            <tr><td><b>SOA</b></td><td>začátek autority zóny: primární server, e-mail správce, serial a časovače</td><td><code>@ IN SOA ns1.vyuka.cz. admin.vyuka.cz. ( … )</code></td><td>při DDNS zvyšuje serial sám BIND</td></tr>
+            <tr><td><b>NS</b></td><td>jmenné servery zóny</td><td><code>@ IN NS ns1.vyuka.cz.</code></td><td>jejich adresy dává DHCP klientům v <code>domain-name-servers</code></td></tr>
+            <tr><td><b>A</b></td><td>jméno → IPv4 adresa</td><td><code>klient IN A 192.168.1.2</code></td><td><b>musí odpovídat <code>fixed-address</code></b> — se statickou rezervací se nerozejdou</td></tr>
+            <tr><td><b>AAAA</b></td><td>jméno → IPv6 adresa</td><td><code>klient IN AAAA fd12:3456:789a:1::2</code></td><td>pro IPv6 je server <code>dhcpd -6</code> / radvd (kapitola 7)</td></tr>
+            <tr><td><b>PTR</b></td><td>adresa → jméno (reverzní zóna)</td><td><code>2 IN PTR klient.vyuka.cz.</code> v <code>1.168.192.in-addr.arpa</code></td><td><code>dig -x 192.168.1.2</code>; DDNS umí aktualizovat i PTR</td></tr>
+            <tr><td><b>CNAME</b></td><td>alias na jiné jméno</td><td><code>smtp2 IN CNAME klient.vyuka.cz.</code></td><td>alias „jede“ za cílovým A záznamem</td></tr>
+            <tr><td><b>MX</b></td><td>poštovní server domény a priorita</td><td><code>@ IN MX 20 klient.vyuka.cz.</code></td><td>poštovní server potřebuje stálou adresu — proto rezervace</td></tr>
+            <tr><td><b>TXT</b></td><td>libovolný text</td><td><code>@ IN TXT "v=spf1 mx -all"</code></td><td>starší DDNS (<i>interim</i>) jím označuje záznamy vytvořené DHCP serverem</td></tr>
+            <tr><td><b>DHCID</b></td><td>otisk klienta, který záznam vytvořil (RFC 4701)</td><td>zapisuje jen DHCP server</td><td>DDNS ve stylu <i>standard</i> — chrání záznam před přepsáním jiným klientem</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p style="margin-bottom:0;"><b>Statická rezervace × dynamický DNS (DDNS).</b> Dnes jde o „statický“ přístup: Klient dostane od DHCP vždy 192.168.1.2 a A záznam <code>klient</code> v zóně z kapitoly 11 tak zůstává pravdivý. Počítač s dynamickou adresou (např. 192.168.1.10) v DNS žádný záznam nemá — leda by DHCP server po přidělení adresy záznam do zóny zapsal sám. To je <b>DDNS</b> (RFC 2136): dhcpd pošle BINDu aktualizaci podepsanou klíčem TSIG (<code>ddns-update-style standard;</code>, v BINDu <code>update-policy</code> nebo <code>allow-update</code>). Manuálová stránka dhcpd.conf doporučuje pro nové instalace styl <code>standard</code> se záznamy DHCID, starší styl <code>interim</code> používá TXT. DDNS není součástí dnešního zadání.</p>
+      </div>
+
+      <!-- ===================== F — DIAGNOSTIKA ===================== -->
+      <h3>F · Nástroje a diagnostika</h3>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Příkaz</th><th>K čemu</th><th>Poznámka</th></tr></thead>
+          <tbody>
+            <tr><td><b>dhcpd -t -cf /etc/dhcp/dhcpd.conf</b></td><td>kontrola syntaxe konfigurace bez spuštění</td><td>chyba vypíše číslo řádku; init skript služby ji spouští sám a při chybě službu nespustí</td></tr>
+            <tr><td><b>systemctl restart | status isc-dhcp-server</b></td><td>restart a stav služby</td><td>po každé změně dhcpd.conf restart — dhcpd konfiguraci za běhu znovu nenačítá</td></tr>
+            <tr><td><b>journalctl -u isc-dhcp-server</b></td><td>log serveru: <i>Listening on …</i>, DHCPDISCOVER/OFFER/REQUEST/ACK s MAC adresou</td><td><code>-f</code> živě, <code>-n 30</code> posledních 30 řádků</td></tr>
+            <tr><td><b>ss -ulpn 'sport = :67'</b></td><td>poslouchá dhcpd na portu 67?</td><td>dhcpd přijímá i přes „raw“ socket (LPF), důležitý je řádek <i>Listening on LPF/…</i> v logu</td></tr>
+            <tr><td><b>cat /var/lib/dhcp/dhcpd.leases</b> · <b>dhcp-lease-list</b></td><td>přidělené dynamické pronájmy</td><td><code>binding state active</code> = adresa je pronajatá</td></tr>
+            <tr><td><b>ip a</b> · <b>ip route</b> · <b>cat /etc/resolv.conf</b></td><td>co Klient skutečně dostal</td><td>dynamická adresa má v <code>ip a</code> slovo <code>dynamic</code> a odpočet <code>valid_lft</code></td></tr>
+            <tr><td><b>journalctl -t dhclient</b></td><td>log klienta</td><td>totéž, co vypíše <code>dhclient -v</code></td></tr>
+            <tr><td><b>dig klient.vyuka.cz</b></td><td>ověření jména v DNS</td><td>po DHCP se Klient ptá serverů z <code>domain-name-servers</code> — vašeho BINDu</td></tr>
+            <tr><td><b>tcpdump -n -i KARTA port 67 or port 68</b></td><td>zachycení zpráv DHCP</td><td>balík <code>tcpdump</code>; ukáže celou DORA i NAK</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p style="margin-bottom:0;"><b>Postup při chybě:</b> 1) <code>sudo dhcpd -t -cf /etc/dhcp/dhcpd.conf</code>; 2) <code>systemctl status isc-dhcp-server</code> a <code>journalctl -u isc-dhcp-server -n 30</code> — <i>No subnet declaration for enp0s3</i> (dhcpd poslouchá na kartě, pro jejíž síť nemá subnet → oprav <code>INTERFACESv4</code>), <i>Not configured to listen on any interfaces</i> (špatný název karty), <i>no free leases</i> (rozsah je vyčerpaný); 3) na Klientovi <code>dhclient -v</code> — opakované DHCPDISCOVER bez DHCPOFFER znamená, že zpráva k serveru nedošla nebo server neodpovídá (karta Klienta v jiné virtuální síti, služba neběží, poslouchá na jiné kartě).</p>
+      </div>
+
+      <div id="resources"></div>
+
+      <h3>Rychlá kontrola porozumění</h3>
+      <div class="quiz-box">
+        <div class="quiz-progress" id="quiz-progress">0 / 0 správně</div>
+        <div id="quiz-body"></div>
+      </div>
+    </section>
+
+    <!-- ACT -->
+    <section id="reseni">
+      <span class="eyebrow">Act <span class="phase-en">· Jednání</span></span>
+      <h2>DHCP server ISC-dhcp-server – Zadání pro žáky</h2>
+      <p class="lede">Dvě vyučovací hodiny (90 min): zhruba <b>25 min</b> teorie s animací, <b>65 min</b> praxe: <b>A</b> Server — instalace a dynamický rozsah (15 min) → <b>B</b> Klient — DHCP klient a dynamická adresa (15 min) → <b>C</b> Server — statická rezervace (10 min) → <b>D</b> Klient — obnova adresy a ověření (15 min) → <b>E</b> požadované výstupy (5 min) → <b>F</b> teoretické otázky (5 min, dokončit doma). <b>G</b> rozšiřující úlohy jsou pro rychlejší týmy. Časy jsou orientační. Výstupy si průběžně zapisujte do protokolu.</p>
+      <div class="callout">
+        <p><b>1️⃣ Cíl cvičení</b><br>Student nakonfiguruje službu DHCP pomocí systému ISC-dhcpd-serveru tak, aby správně fungovalo přidělování adres, ověří její funkčnost a provádí základní diagnostiku. Nejprve přidělování v rozsahu IP adres 192.168.1.10–254 (žáci ověří dotazem na klientovi), poté statická rezervace pro Klienta.</p>
+        <p style="margin:.7rem 0 0;"><b>Výchozí stav (kapitoly 6–11)</b></p>
+        <ul>
+          <li><b>Server</b> — 192.168.1.1/24 na intranetové kartě (v příkladech <code>enp0s8</code>), druhá karta do školní sítě má adresu od školního DHCP (<code>enp0s3</code>), démon networking, NAT pro intranet, BIND jako primární server zóny <code>vyuka.cz</code>.</li>
+          <li><b>Klient</b> — statická 192.168.1.2/24 v <code>/etc/network/interfaces</code> (v příkladech <code>enp0s3</code>), brána 192.168.1.1, BIND jako sekundární server zóny <code>vyuka.cz</code>. V zóně je <code>klient IN A 192.168.1.2</code>.</li>
+          <li>Názvy karet se mohou lišit — vždy si je ověřte příkazem <code>ip -br a</code>.</li>
+        </ul>
+        <p style="margin:.7rem 0 0;"><b>Organizační pokyny</b></p>
+        <ul>
+          <li>Pracujte ve dvojici: jeden obsluhuje Server, druhý Klienta, role si v polovině vyměňte.</li>
+          <li>Po <b>každé</b> úpravě <code>dhcpd.conf</code> spusťte <code>dhcpd -t</code> a teprve pak restart služby.</li>
+          <li>Klienta ovládejte z konzole VMware — při změně adresy spadne SSH spojení.</li>
+          <li>DHCP server nikdy nepouštějte na kartu do školní sítě.</li>
+        </ul>
+      </div>
+      <div id="act-phases"></div>
+      <div class="progress-row">
+        <div class="progress-track"><span id="act-bar"></span></div>
+        <div class="progress-label" id="act-label">0 / 0 kroků hotovo</div>
+      </div>
+      <div class="artifact-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.3c0-1 .8-1.8 1.8-1.8h4l1.8 2h9.9c1 0 1.8.8 1.8 1.8v8.7c0 1-.8 1.8-1.8 1.8H5.8c-1 0-1.8-.8-1.8-1.8Z"/></svg>
+        <div>
+          <div class="at">Artefakt do Master Challenge</div>
+          <div class="av" id="artifact-text"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HODNOCENÍ -->
+    <section id="hodnoceni">
+      <span class="eyebrow">Evaluate <span class="phase-en">· Hodnocení</span></span>
+      <h2>Hodnocení a sebehodnocení</h2>
+      <p class="lede">Hodnoticí rámec platí pro celý předmět Serverové služby (4 kritéria); u dnešní kapitoly se promítá takto.</p>
+
+      <div class="rubric-grid">
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Teoretické znalosti</h4><span class="weight-badge">25 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — ví, že DHCP přiděluje adresy, ale nepopíše průběh.</li>
+            <li><b>Rozvíjející se</b> — vyjmenuje zprávy DORA, plete si dobu pronájmu a rezervaci.</li>
+            <li><b>Očekávaná úroveň</b> — vysvětlí DORA, pronájem a jeho obnovu, význam <code>authoritative</code>, rozsahu a rezervace podle MAC a vztah DHCP k záznamům v DNS.</li>
+            <li><b>Nad rámec</b> — vysvětlí DHCPNAK po přidání rezervace, časovače T1/T2, proč rezervace patří mimo rozsah a princip DDNS (TSIG, DHCID).</li>
+          </ul>
+        </div>
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Praktická realizace</h4><span class="weight-badge">40 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — nainstaluje isc-dhcp-server, služba se nespustí.</li>
+            <li><b>Rozvíjející se</b> — server běží a Klient dostane adresu z rozsahu, rezervace nefunguje nebo chybí brána či DNS.</li>
+            <li><b>Očekávaná úroveň</b> — splní části A–E: dynamická adresa z rozsahu, pak 192.168.1.2 podle MAC, brána, DNS servery a doména vyuka.cz, <code>dig klient.vyuka.cz</code> odpovídá.</li>
+            <li><b>Nad rámec</b> — splní rozšiřující úlohy (zachycení DORA, změna MAC adresy, reverzní dotaz) a výsledky zdůvodní.</li>
+          </ul>
+        </div>
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Aplikace v praxi</h4><span class="weight-badge">20 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — při chybě restartuje službu bez kontroly konfigurace.</li>
+            <li><b>Rozvíjející se</b> — použije <code>dhcpd -t</code>, log nečte.</li>
+            <li><b>Očekávaná úroveň</b> — podle logu serveru a výpisu <code>dhclient -v</code> najde příčinu chyby (rozhraní, subnet, síť VMware).</li>
+            <li><b>Nad rámec</b> — navrhne nastavení pro učebnu (délka pronájmu, velikost rozsahu, které stroje mají mít rezervaci, proč nikdy do školní sítě).</li>
+          </ul>
+        </div>
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Samostatnost a zapojení</h4><span class="weight-badge">15 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — potřebuje vést u každého kroku.</li>
+            <li><b>Rozvíjející se</b> — dhcpd.conf napíše sám, s klientem potřebuje pomoc.</li>
+            <li><b>Očekávaná úroveň</b> — pracuje samostatně, nejasnosti dohledá v <code>man dhcpd.conf</code>, <code>man dhclient</code> a <code>man interfaces</code>.</li>
+            <li><b>Nad rámec</b> — pomůže jinému týmu najít chybu v konfiguraci nebo v síti.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Sebehodnocení před odevzdáním</h3>
+      <p class="lede" style="margin-bottom:.8rem;">Než úkol odevzdáte, zaškrtněte, co už bezpečně umíte:</p>
+      <ul class="checklist" id="eval-checklist">
+        <li><input type="checkbox" id="ev-1"><label for="ev-1">Umím popsat zprávy DORA, k čemu je DHCPNAK a DHCPRELEASE a na kterých portech DHCP běží.</label></li>
+        <li><input type="checkbox" id="ev-2"><label for="ev-2">Vím, k čemu slouží /etc/default/isc-dhcp-server, /etc/dhcp/dhcpd.conf a /var/lib/dhcp/dhcpd.leases.</label></li>
+        <li><input type="checkbox" id="ev-3"><label for="ev-3">Umím napsat dhcpd.conf s doménou, DNS servery, dobami pronájmu, authoritative, podsítí, rozsahem a bránou.</label></li>
+        <li><input type="checkbox" id="ev-4"><label for="ev-4">Umím vytvořit statickou rezervaci podle MAC adresy a vím, proč patří mimo rozsah.</label></li>
+        <li><input type="checkbox" id="ev-5"><label for="ev-5">Umím přepnout kartu Klienta na DHCP v /etc/network/interfaces a vím, jak ji spouští ifupdown.</label></li>
+        <li><input type="checkbox" id="ev-6"><label for="ev-6">Umím pronájem uvolnit a obnovit (dhclient -r, dhclient -v) tak, aby to platilo pro dhclienta, kterého spustil ifupdown.</label></li>
+        <li><input type="checkbox" id="ev-7"><label for="ev-7">Umím ověřit, co Klient dostal (ip a, ip route, resolv.conf, soubor pronájmů, dig).</label></li>
+        <li><input type="checkbox" id="ev-8"><label for="ev-8">Umím podle logu serveru a výpisu dhclient -v najít, proč Klient adresu nedostal.</label></li>
+      </ul>
+      <div class="progress-row">
+        <div class="progress-track"><span id="eval-bar"></span></div>
+        <div class="progress-label" id="eval-label">0 / 8 zvládnuto</div>
+      </div>
+    </section>
+
+    <!-- REFLECT, DOCUMENT & SHARE -->
+    <section id="reflexe">
+      <span class="eyebrow">Reflect, Document &amp; Share <span class="phase-en">· průběžně</span></span>
+      <h2>Reflexe a sdílení</h2>
+      <p class="lede">Zapište si stručné odpovědi — jsou součástí vašeho portfolia a podkladem pro hodnocení.</p>
+      <div class="reflect-grid" id="reflect-grid"></div>
+      <div class="share-note">📎 Do sdílené složky týmu uložte: /etc/default/isc-dhcp-server, oba stavy dhcpd.conf (jen rozsah · s rezervací), výstup dhcpd -t, systemctl status isc-dhcp-server, /etc/network/interfaces Klienta, výpisy dhclient -v (dynamická adresa i rezervace), ip a, ip route, /etc/resolv.conf, výpis dhcpd.leases, log serveru s DORA a výstup dig klient.vyuka.cz.</div>
+    </section>
+
+    <!-- SOURCES -->
+    <section id="zdroje">
+      <span class="eyebrow">Ověřené zdroje</span>
+      <h2>Zdroje</h2>
+      <p class="lede">Pouze zdroje ověřené podle pravidel z metodiky CBL — manuálové stránky balíků isc-dhcp-server a isc-dhcp-client v Debianu 13, poznámky k vydání Debianu 13, informace ISC a standardy IETF (RFC). Konfigurace ze zadání byla vyzkoušena s ISC DHCP 4.4.3-P1: dynamické přidělení, rezervace podle MAC, DHCPNAK po přidání rezervace a chování dhclient -r s různými PID soubory.</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Zdroj</th><th>Typ</th><th>Poznámka</th></tr></thead>
+          <tbody id="src-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="pagefoot">
+      <span>Edu-Linux · Kapitola 12 · předmět Serverové služby, 4. ročník · SPŠ EI Ostrava</span>
+      <span id="foot-num"></span>
+    </footer>
+  </div>
+</div>
+
+<script>
+(function(){
+
+/* ==========================================================================
+   OBSAH KAPITOLY 12 — DHCP server ISC-dhcp-server
+   ========================================================================== */
+
+  function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  function cmd(txt){
+    var out = txt.replace(/^\n/,"").replace(/\n$/,"").split("\n").map(function(l){
+      if(l === "#" || l.indexOf("# ") === 0) return '<span class="c">'+esc(l)+'</span>';
+      if(l === "|" || l.indexOf("| ") === 0) return '<span class="c">'+esc(l.slice(2))+'</span>';
+      return esc(l);
+    }).join("\n");
+    return '<pre class="cmdblock"><code>'+out+'</code></pre>';
+  }
+  function answers(list){
+    return '<div class="model-answers"><p class="ma-head">Vzorové odpovědi</p><dl>' +
+      list.map(function(a){ return '<dt>'+a[0]+'</dt><dd>'+a[1]+'</dd>'; }).join("") + '</dl></div>';
+  }
+
+  var TOPIC = {
+    num: "12",
+    title: "DHCP server ISC-dhcp-server",
+    hours: "2 h",
+    ctLabel: "Edu-Linux · Serverové služby · Master Challenge Škola X"
+  };
+
+  var ENGAGE = {
+    bigIdea: "DHCP server rozdává počítačům v síti adresu, bránu, DNS servery a doménu — ne natrvalo, ale jako <b>pronájem</b> na určitou dobu. Většina stanic dostane <b>dynamickou</b> adresu z rozsahu. Počítače, které musí být vždy na stejné adrese (servery, tiskárny, počítač s DNS záznamem), dostanou <b>statickou rezervaci</b>: server je pozná podle MAC adresy a dá jim pokaždé tutéž adresu.",
+    eq: "Jak zařídit, aby každý nový počítač ve škole dostal správnou adresu, bránu a DNS bez ručního nastavování — a přesto měly vybrané počítače vždy stejnou adresu?",
+    challenge: "Škola X nechce u každého počítače ručně psát adresu do <code>/etc/network/interfaces</code>. Na <b>Serveru</b> zprovozněte DHCP server <b>isc-dhcp-server</b> pro intranet 192.168.1.0/24: nejdřív s rozsahem 192.168.1.10–254, pak se statickou rezervací 192.168.1.2 pro Klienta podle jeho MAC adresy. <b>Klienta</b> přepněte na DHCP. Funkčnost doložte výpisem <code>dhclient -v</code>, příkazy <code>ip a</code> a <code>dig klient.vyuka.cz</code>, logem serveru a souborem pronájmů."
+  };
+
+  var INVESTIGATE = {
+    guidingQuestions: [
+      "Jak může počítač, který ještě nemá žádnou adresu, najít DHCP server a domluvit se s ním?",
+      "Proč DHCP adresu jen pronajímá — a co klient dělá, když se blíží konec pronájmu?",
+      "Podle čeho DHCP server pozná, že má počítači dát vždy stejnou adresu, a proč tato adresa nesmí ležet v rozsahu?",
+      "Co znamená, že je DHCP server autoritativní, a proč smí poslouchat jen na intranetové kartě Serveru?",
+      "Jak spolu souvisí adresa přidělená DHCP serverem a záznam A v zóně vyuka.cz?"
+    ],
+    resources: [
+      {
+        title: "dhcpd.conf(5) — isc-dhcp-server 4.4.3-P1, Debian 13",
+        tag: "official",
+        items: [
+          "Struktura souboru: globální parametry, <code>subnet</code>, <code>range</code>, <code>host</code>, <code>group</code>. Pro každou podsíť, na kterou je server připojen a kterou obsluhuje, musí existovat deklarace <code>subnet</code>.",
+          "<code>authoritative;</code> — „správci autoritativních DHCP serverů by měli vždy napsat authoritative; na začátek konfiguračního souboru“; bez něj server neposílá DHCPNAK.",
+          "<code>default-lease-time</code> výchozí 43200 s, <code>max-lease-time</code> výchozí 86400 s; <code>fixed-address</code> jen v deklaraci <code>host</code>; <code>use-host-decl-names</code> pošle název deklarace jako <code>host-name</code>.",
+          "Kapitola DYNAMIC DNS UPDATES: styly <code>standard</code> (DHCID, RFC 4701–4703) a <code>interim</code> (TXT); nové instalace mají používat standard.",
+          "<a href='https://dyn.manpages.debian.org/trixie/isc-dhcp-server/dhcpd.conf.5.en.html' target='_blank' rel='noopener'>dhcpd.conf(5)</a> · <a href='https://dyn.manpages.debian.org/trixie/isc-dhcp-server/dhcpd.8.en.html' target='_blank' rel='noopener'>dhcpd(8)</a> · <a href='https://dyn.manpages.debian.org/trixie/isc-dhcp-server/dhcpd.leases.5.en.html' target='_blank' rel='noopener'>dhcpd.leases(5)</a>"
+        ]
+      },
+      {
+        title: "dhclient(8), dhclient.conf(5), dhclient-script(8) — isc-dhcp-client, Debian 13",
+        tag: "official",
+        items: [
+          "<code>-r</code> uvolní pronájem a ukončí běžícího klienta podle PID souboru; <code>-x</code> ukončí klienta bez uvolnění; <code>-v</code> podrobný výpis; <code>-pf</code> PID soubor, <code>-lf</code> soubor pronájmů; „protokol uvolnění nevyžaduje“.",
+          "dhclient.conf: <code>send host-name</code>, <code>request</code>, <code>require</code>, <code>supersede</code>, <code>prepend</code>; dhclient-script zapisuje adresu, trasy a <code>/etc/resolv.conf</code>.",
+          "<a href='https://dyn.manpages.debian.org/trixie/isc-dhcp-client/dhclient.8.en.html' target='_blank' rel='noopener'>dhclient(8)</a> · <a href='https://dyn.manpages.debian.org/trixie/isc-dhcp-client/dhclient.conf.5.en.html' target='_blank' rel='noopener'>dhclient.conf(5)</a> · <a href='https://dyn.manpages.debian.org/trixie/isc-dhcp-client/dhclient-script.8.en.html' target='_blank' rel='noopener'>dhclient-script(8)</a>"
+        ]
+      },
+      {
+        title: "interfaces(5) — ifupdown: metoda dhcp",
+        tag: "official",
+        items: [
+          "<code>iface KARTA inet dhcp</code> — adresu získá DHCP klient; ifupdown spouští dhclient s <code>-pf /run/dhclient.KARTA.pid -lf /var/lib/dhcp/dhclient.KARTA.leases</code> a při <code>ifdown</code> ho volá s <code>-r</code> se stejnými soubory.",
+          "<a href='https://manpages.debian.org/trixie/ifupdown/interfaces.5.en.html' target='_blank' rel='noopener'>interfaces(5) — ifupdown</a>"
+        ]
+      },
+      {
+        title: "Debian 13 — poznámky k vydání: zastaralé komponenty",
+        tag: "official",
+        items: [
+          "Kap. 5.3.2: „Sada isc-dhcp je upstreamem označena za zastaralou.“ S ifupdown nahrazuje klienta balík <code>dhcpcd-base</code>, jako náhradu DHCP serveru ISC doporučuje Kea.",
+          "<a href='https://www.debian.org/releases/stable/release-notes/issues.html' target='_blank' rel='noopener'>debian.org/releases/stable/release-notes/issues.html</a>"
+        ]
+      },
+      {
+        title: "ISC — ISC DHCP Server has reached EOL",
+        tag: "official",
+        items: [
+          "Poslední údržbové verze 4.4.3-P1 a 4.1-ESV-R16-P2 vyšly 5. 10. 2022; ISC doporučuje Kea.",
+          "<a href='https://www.isc.org/blogs/isc-dhcp-eol' target='_blank' rel='noopener'>isc.org/blogs/isc-dhcp-eol</a> · <a href='https://kb.isc.org/docs/isc-dhcp-eol-dates' target='_blank' rel='noopener'>kb.isc.org — ISC DHCP EOL dates</a>"
+        ]
+      },
+      {
+        title: "RFC 2131 a RFC 2132 — DHCP a jeho volby",
+        tag: "official",
+        items: [
+          "RFC 2131: zprávy DHCPDISCOVER, OFFER, REQUEST, ACK, NAK, DECLINE, RELEASE; porty 67/68; T1 = 0,5 a T2 = 0,875 doby pronájmu; stavy INIT, SELECTING, REQUESTING, BOUND, RENEWING, REBINDING, INIT-REBOOT.",
+          "RFC 2132: volby subnet mask, router, domain name server, host name, domain name, IP address lease time.",
+          "<a href='https://www.rfc-editor.org/rfc/rfc2131' target='_blank' rel='noopener'>rfc2131</a> · <a href='https://www.rfc-editor.org/rfc/rfc2132' target='_blank' rel='noopener'>rfc2132</a>"
+        ]
+      }
+    ]
+  };
+
+  var QUIZ = [
+    {
+      q: "Klient ještě nemá žádnou adresu. Kam pošle první zprávu DHCPDISCOVER?",
+      opts: ["Na adresu DHCP serveru, kterou má v /etc/resolv.conf", "Broadcastem na 255.255.255.255, UDP port 67", "Na výchozí bránu 192.168.1.1, TCP port 67", "Multicastem na všechny routery v síti"],
+      correct: 1,
+      explain: "Klient server nezná a nemá vlastní adresu — pošle broadcast ze zdroje 0.0.0.0 (port 68) na 255.255.255.255, port 67. Proto musí být DHCP server ve stejné síti (nebo relay agent)."
+    },
+    {
+      q: "V kterém souboru určíte, že dhcpd má poslouchat jen na intranetové kartě Serveru?",
+      opts: ["/etc/dhcp/dhcpd.conf v deklaraci host", "/etc/network/interfaces", "/etc/default/isc-dhcp-server — INTERFACESv4", "/var/lib/dhcp/dhcpd.leases"],
+      correct: 2,
+      explain: "Rozhraní se zadává v <code>/etc/default/isc-dhcp-server</code> proměnnou <code>INTERFACESv4</code>. Když zůstane prázdná, init skript spustí server pro IPv4 i IPv6 na všech kartách — a ten pak skončí chybou, protože pro školní síť nemá deklaraci subnet."
+    },
+    {
+      q: "Statická rezervace má Klientovi dávat 192.168.1.2. Jaký rozsah zvolit?",
+      opts: ["range 192.168.1.1 192.168.1.254 — rezervace má stejně přednost", "range 192.168.1.2 192.168.1.254", "range 192.168.1.10 192.168.1.254 — rezervace i Server leží mimo rozsah", "Rozsah se při rezervaci neuvádí vůbec"],
+      correct: 2,
+      explain: "Deklarace host s fixed-address adresu z rozsahu nevyjme. Kdyby .2 byla v range, mohl by ji server dát dynamicky jinému počítači. Proto rezervace (a adresa samotného Serveru) patří mimo rozsah."
+    },
+    {
+      q: "Klient měl dynamickou adresu 192.168.1.10. Správce přidal rezervaci 192.168.1.2 a Klient restartuje síť bez uvolnění pronájmu. Co se stane?",
+      opts: ["Klient si ponechá .10 až do konce pronájmu", "Klient požádá o .10, autoritativní server odpoví DHCPNAK a Klient po novém DISCOVER dostane .2", "Server pošle Klientovi DHCPRELEASE", "Klient dostane obě adresy současně"],
+      correct: 1,
+      explain: "Klient po restartu žádá o adresu ze svého souboru pronájmů (DHCPREQUEST pro .10). Server s <code>authoritative;</code> ví, že pro tuto MAC adresu platí .2, pošle DHCPNAK a Klient začne znovu: DISCOVER → OFFER .2 → REQUEST → ACK. DHCPRELEASE posílá jen klient."
+    },
+    {
+      q: "Klientovu kartu nahodil ifupdown (iface enp0s3 inet dhcp). Co udělá příkaz <code>sudo dhclient -r</code> bez dalších voleb?",
+      opts: ["Uvolní pronájem a adresa z karty zmizí", "Najde dhclienta přes /run/dhclient.pid — ten ifupdownův ale používá /run/dhclient.enp0s3.pid, takže adresa zůstane", "Restartuje službu networking", "Smaže soubor /etc/network/interfaces"],
+      correct: 1,
+      explain: "dhclient bez <code>-pf</code> a <code>-lf</code> pracuje s výchozími soubory <code>/run/dhclient.pid</code> a <code>/var/lib/dhcp/dhclient.leases</code>. ifupdown ale spouští dhclienta se soubory podle názvu karty. Správně: <code>dhclient -r -v -pf /run/dhclient.enp0s3.pid -lf /var/lib/dhcp/dhclient.enp0s3.leases enp0s3</code>, nebo <code>ifdown enp0s3</code>."
+    },
+    {
+      q: "Klient má od DHCP adresu 192.168.1.10. Na co odpoví <code>dig klient.vyuka.cz +short</code>?",
+      opts: ["192.168.1.10 — DHCP server jméno v DNS sám změní", "192.168.1.2 — DNS vrací záznam A ze zóny, o DHCP nic neví", "Chybou NXDOMAIN", "127.0.1.1 z /etc/hosts"],
+      correct: 1,
+      explain: "Zóna vyuka.cz z kapitoly 11 má <code>klient IN A 192.168.1.2</code>. DHCP a DNS jsou dvě samostatné služby — bez DDNS se záznam nezmění. Proto Klient dostane rezervaci 192.168.1.2 a záznam zůstane pravdivý. (dig se ptá DNS serveru, /etc/hosts nečte.)"
+    }
+  ];
+
+  var ACT = [
+    {
+      num: "A", en: "Instalace a rozsah · Server", title: "ČÁST A – POČÍTAČ SERVER: INSTALACE A DYNAMICKÝ ROZSAH",
+      body: "<p>⏱ orientačně 15 min. Pracujte na <b>Serveru</b>. Nejdřív zjistěte, která karta má 192.168.1.1 — to je intranet (v příkladech <code>enp0s8</code>). Instalace může skončit hláškou, že se služba nespustila: rozhraní ani podsíť ještě nejsou nastavené, to je v pořádku. Rezervaci pro Klienta zatím <b>nepište</b> — nejdřív ověříte dynamické přidělování (část B).</p><p style=\"margin-bottom:0;\">Oproti zadání navíc: výběr karty v <code>/etc/default/isc-dhcp-server</code> (jinak by server poslouchal i do školní sítě) a ve <code>subnet</code> výchozí bránu <code>option routers</code> (jinak Klient po přechodu na DHCP ztratí cestu do internetu).</p>",
+      checklist: [
+        "Nainstalujte ISC DHCP server.",
+        "Určete rozhraní, na kterém má DHCP server naslouchat: <code>INTERFACESv4</code> v <code>/etc/default/isc-dhcp-server</code> — jen intranetová karta s adresou 192.168.1.1.",
+        "Vytvořte a upravte konfigurační soubor <code>/etc/dhcp/dhcpd.conf</code> podle následujících požadavků:<ul style=\"margin:.35rem 0 0 1.1rem;\"><li>Nastavte název domény na vyuka.cz.</li><li>Definujte DNS servery, které klienti použijí (např. IP adresy serveru a klienta).</li><li>Nastavte výchozí dobu pronájmu (lease) a maximální dobu pronájmu.</li><li>Označte server jako autoritativní.</li></ul>",
+        "Nadeklarujte podsíť 192.168.1.0/24 s přidělováním v rozsahu IP adres 192.168.1.10–254 a výchozí bránou 192.168.1.1.",
+        "Restartujte DHCP server a ověřte jeho běh."
+      ],
+      extra: cmd(`
+# ===== která karta je intranet? (Server) =====
+ip -br a
+| lo       UNKNOWN  127.0.0.1/8 ::1/128
+| enp0s3   UP       10.0.2.15/24 …          # školní síť / NAT (adresa od školního DHCP)
+| enp0s8   UP       192.168.1.1/24 …        # intranet → tady poběží DHCP server
+
+# ===== instalace =====
+sudo apt update
+sudo apt install isc-dhcp-server
+| … Job for isc-dhcp-server.service failed …   # očekávané — zatím bez rozhraní a podsítě
+
+# ===== jen intranetová karta =====
+sudo nano /etc/default/isc-dhcp-server
+| INTERFACESv4="enp0s8"
+| INTERFACESv6=""
+
+# ===== konfigurace (původní soubor si schovejte) =====
+sudo cp /etc/dhcp/dhcpd.conf /etc/dhcp/dhcpd.conf.orig
+sudo nano /etc/dhcp/dhcpd.conf          # celý obsah nahraďte:
+| # --- globální část ---
+| option domain-name "vyuka.cz";
+| option domain-name-servers 192.168.1.1, 192.168.1.2;   # BIND primary (Server) a secondary (Klient)
+| default-lease-time 3600;          # 1 h, když klient nežádá jinou dobu
+| max-lease-time 7200;              # nejvýš 2 h
+| authoritative;                    # jsme jediný DHCP server intranetu
+| ddns-update-style none;
+|
+| # --- podsíť intranetu ---
+| subnet 192.168.1.0 netmask 255.255.255.0 {
+|   range 192.168.1.10 192.168.1.254;
+|   option routers 192.168.1.1;
+|   option broadcast-address 192.168.1.255;
+| }
+
+# ===== kontrola, restart, ověření =====
+sudo dhcpd -t -cf /etc/dhcp/dhcpd.conf     # bez chyby = žádný řádek s „error“
+sudo systemctl restart isc-dhcp-server
+systemctl status isc-dhcp-server
+|      Active: active (running) …
+sudo journalctl -u isc-dhcp-server -n 15
+| … Listening on LPF/enp0s8/08:00:27:…/192.168.1.0/24
+| … Sending on   LPF/enp0s8/08:00:27:…/192.168.1.0/24
+sudo ss -ulpn 'sport = :67'
+| UNCONN 0 0  0.0.0.0:67  0.0.0.0:*  users:(("dhcpd",…))
+`) + answers([
+        ["Proč INTERFACESv4", "Prázdné <code>INTERFACESv4</code> i <code>INTERFACESv6</code> znamená, že init skript spustí dhcpd pro IPv4 i IPv6 na všech kartách. Server by pak skončil chybou <i>No subnet declaration for enp0s3</i> — a kdyby pro školní síť subnet měl, rozdával by do ní adresy. Proto jen intranetová karta."],
+        ["DNS servery", "<code>192.168.1.1, 192.168.1.2</code> jsou adresy Serveru a Klienta — oba od kapitoly 11 provozují BIND (primary a secondary zóny vyuka.cz). Klient se po přechodu na DHCP začne ptát svého BINDu; <code>/etc/resolv.conf</code> mu zapíše dhclient-script."],
+        ["Doby pronájmu", "Zadání hodnoty neurčuje. Pro cvičení je vhodná krátká doba (3600 s), abyste obnovu pronájmu stihli pozorovat; ve škole se běžně volí hodiny až dny. Bez nastavení platí 43 200 s a 86 400 s."],
+        ["Jak poznám, že běží", "<i>active (running)</i> ve <code>systemctl status</code>, v logu řádky <i>Listening on LPF/enp0s8/…/192.168.1.0/24</i> a dhcpd na UDP portu 67. Když se služba nespustí, init skript vypíše výstup <code>dhcpd -t</code> s číslem chybného řádku."]
+      ])
+    },
+    {
+      num: "B", en: "DHCP klient · Klient", title: "ČÁST B – POČÍTAČ KLIENT: DHCP KLIENT A DYNAMICKÁ ADRESA",
+      body: "<p>⏱ orientačně 15 min. Pracujte na <b>Klientovi</b> z konzole VMware. Balík nainstalujte <b>dokud ještě funguje statická síť</b>. Pak kartu vypněte (<code>ifdown</code>), přepište na DHCP a zapněte (<code>ifup</code>) — kdybyste soubor změnili za běhu, <code>ifdown</code> by se pokusil vypnout kartu podle nového nastavení a stará statická adresa by na kartě zůstala. Klient teď ještě nemá rezervaci, má dostat adresu z rozsahu.</p>",
+      checklist: [
+        "Nainstalujte ISC DHCP klienta.",
+        "Nastavte síťovou kartu klienta na DHCP režim.",
+        "Ověřte přidělenou IP adresu: <code>ip a</code> — adresa z rozsahu 192.168.1.10–254 (žáci ověří dotazem na klientovi).",
+        "Ověřte, co Klient ještě dostal: výchozí bránu (<code>ip route</code>), doménu a DNS servery (<code>/etc/resolv.conf</code>), soubor pronájmů Klienta; na Serveru najděte pronájem v <code>/var/lib/dhcp/dhcpd.leases</code>.",
+        "Zjistěte, s jakým PID souborem a souborem pronájmů ifupdown spustil dhclienta (<code>ps -C dhclient -o args=</code>) — budete je potřebovat v části D.",
+        "Ověřte <code>dig klient.vyuka.cz</code> a porovnejte odpověď se skutečnou adresou Klienta. Proč se liší?"
+      ],
+      extra: cmd(`
+# ===== instalace — ještě se statickou adresou (Klient) =====
+sudo apt update
+sudo apt install isc-dhcp-client
+
+# ===== přepnutí karty na DHCP (konzole VMware!) =====
+sudo ifdown enp0s3                      # vypnout podle STARÉHO nastavení (static)
+sudo nano /etc/network/interfaces
+| auto enp0s3
+| iface enp0s3 inet dhcp
+| # řádky address a gateway smažte
+sudo ifup enp0s3
+| DHCPDISCOVER on enp0s3 to 255.255.255.255 port 67 interval 3
+| DHCPOFFER of 192.168.1.10 from 192.168.1.1
+| DHCPREQUEST for 192.168.1.10 on enp0s3 to 255.255.255.255 port 67
+| DHCPACK of 192.168.1.10 from 192.168.1.1
+| bound to 192.168.1.10 -- renewal in 1695 seconds.
+
+# ===== co Klient dostal =====
+ip a show enp0s3
+|     inet 192.168.1.10/24 brd 192.168.1.255 scope global dynamic enp0s3
+|        valid_lft 3587sec preferred_lft 3587sec
+ip route
+| default via 192.168.1.1 dev enp0s3
+cat /etc/resolv.conf                    # přepsal ho dhclient-script
+| domain vyuka.cz
+| search vyuka.cz
+| nameserver 192.168.1.1
+| nameserver 192.168.1.2
+cat /var/lib/dhcp/dhclient.enp0s3.leases
+| lease {
+|   interface "enp0s3";
+|   fixed-address 192.168.1.10;          # v souboru klienta = „přidělená adresa“
+|   option routers 192.168.1.1;
+|   option dhcp-lease-time 3600;
+|   option domain-name-servers 192.168.1.1,192.168.1.2;
+|   option dhcp-server-identifier 192.168.1.1;
+|   option domain-name "vyuka.cz";
+|   renew … ; rebind … ; expire … ;
+| }
+
+# ===== jak ho spustil ifupdown =====
+ps -C dhclient -o args=
+| dhclient -4 -v -i -pf /run/dhclient.enp0s3.pid -lf /var/lib/dhcp/dhclient.enp0s3.leases -I -df /var/lib/dhcp/dhclient6.enp0s3.leases enp0s3
+
+# ===== pronájem na Serveru =====
+sudo cat /var/lib/dhcp/dhcpd.leases
+| lease 192.168.1.10 {
+|   starts … ; ends … ;
+|   binding state active;
+|   hardware ethernet 00:0c:29:3a:5b:7c;
+|   client-hostname "klient";
+| }
+
+# ===== jméno v DNS (Klient) =====
+dig klient.vyuka.cz +short
+| 192.168.1.2                           # záznam A ze zóny — Klient má ale .10
+`) + answers([
+        ["Proč nejdřív instalace", "Po přepnutí na DHCP bez fungujícího DHCP klienta by Klient zůstal bez adresy a bez repozitářů. Stejné pořadí jako v kapitole 6: nejdřív balík, pak změna sítě."],
+        ["Dostal jsem .10", "Správně — pro Klientovu MAC adresu zatím není deklarace host, server vzal první volnou adresu z rozsahu. Adresa má v <code>ip a</code> příznak <code>dynamic</code> a odpočet <code>valid_lft</code> (zbývající doba pronájmu)."],
+        ["Proč dig vrací .2", "DNS a DHCP jsou samostatné služby. V zóně vyuka.cz je ručně zapsané <code>klient IN A 192.168.1.2</code> a DHCP server do DNS nic nezapisuje (<code>ddns-update-style none</code>). Jméno tedy ukazuje na adresu, kterou Klient nemá — proto potřebuje statickou rezervaci (část C), nebo by musel fungovat DDNS."],
+        ["dig se ptá koho?", "Serverů z <code>/etc/resolv.conf</code>, které teď zapsal dhclient-script podle <code>domain-name-servers</code> — prvního 192.168.1.1, tedy BINDu na Serveru. Druhý server 192.168.1.2 (BIND Klienta) zatím odpovídat nemusí — Klient tu adresu nemá."],
+        ["Když DHCPOFFER nepřijde", "Opakuje se jen DHCPDISCOVER: zkontrolujte, že karta Klienta je ve stejné virtuální síti VMware jako <code>enp0s8</code> Serveru, že služba na Serveru běží a v logu je <i>Listening on … enp0s8</i>."]
+      ])
+    },
+    {
+      num: "C", en: "Statická rezervace · Server", title: "ČÁST C – DHCP SERVER: STATICKÁ REZERVACE",
+      body: "<p>⏱ orientačně 10 min. MAC adresu zjistěte na <b>Klientovi</b>, rezervaci zapište na <b>Serveru</b>. Rezervace se píše mimo blok <code>subnet</code> (na konec souboru); adresa 192.168.1.2 leží mimo rozsah .10–.254, takže ji server nikomu jinému dynamicky nedá. „hostname klient.vyuka.cz“ zajistí volba <code>option host-name \"klient\"</code> spolu s doménou vyuka.cz z globální části.</p>",
+      checklist: [
+        "MAC adresa klienta (zjistěte příkazem <code>ip link show</code> na klientovi).",
+        "Vytvořte statickou rezervaci pro klienta:<ul style=\"margin:.35rem 0 0 1.1rem;\"><li>hostname: klient.vyuka.cz</li><li>IP adresa: 192.168.1.2</li><li>MAC adresa klienta</li></ul>",
+        "Restartujte DHCP server a ověřte jeho běh."
+      ],
+      extra: cmd(`
+# ===== MAC adresa (Klient) =====
+ip link show enp0s3
+| 2: enp0s3: <BROADCAST,MULTICAST,UP,LOWER_UP> mtu 1500 …
+|     link/ether 00:0c:29:3a:5b:7c brd ff:ff:ff:ff:ff:ff     # ← MAC (VMware začíná 00:0c:29 nebo 00:50:56)
+
+# ===== rezervace (Server) — připište na konec dhcpd.conf =====
+sudo nano /etc/dhcp/dhcpd.conf
+| host klient {
+|   hardware ethernet 00:0c:29:3a:5b:7c;   # MAC Klienta — opište svou!
+|   fixed-address 192.168.1.2;            # mimo range .10–.254
+|   option host-name "klient";            # + option domain-name "vyuka.cz" = klient.vyuka.cz
+| }
+
+sudo dhcpd -t -cf /etc/dhcp/dhcpd.conf
+sudo systemctl restart isc-dhcp-server
+systemctl status isc-dhcp-server
+|      Active: active (running) …
+`) + answers([
+        ["Kde se bere MAC", "Řádek <code>link/ether</code> ve výpisu <code>ip link show</code>. Je to adresa virtuální karty, kterou přidělil VMware; najdete ji i v nastavení VM (Network Adapter → Advanced). Překlep v jediném znaku = server Klienta nepozná a dá mu dál adresu z rozsahu."],
+        ["Proč mimo subnet", "Deklarace host není vázaná na podsíť — server ji použije v té síti, do které <code>fixed-address</code> patří. Můžete ji zapsat i dovnitř <code>subnet</code>, funguje obojí; na konci souboru je přehlednější."],
+        ["host-name", "Klient dostane volbu <code>host-name \"klient\"</code> a <code>domain-name \"vyuka.cz\"</code>. Místo <code>option host-name</code> lze napsat <code>use-host-decl-names on;</code> — server pak použije název deklarace (<code>host klient</code>)."]
+      ])
+    },
+    {
+      num: "D", en: "Obnova adresy · Klient", title: "ČÁST D – DHCP KLIENT: OBNOVA ADRESY A OVĚŘENÍ",
+      body: "<p>⏱ orientačně 15 min. Pracujte na <b>Klientovi</b> z konzole VMware. <b>Pozor na PID soubor:</b> ifupdown spustil dhclienta se soubory <code>/run/dhclient.enp0s3.pid</code> a <code>/var/lib/dhcp/dhclient.enp0s3.leases</code> (část B). Holé <code>dhclient -r</code> tohoto dhclienta nenajde a adresu neuvolní. Příkazy <code>dhclient -r</code> a <code>dhclient -v</code> proto doplňte o stejné <code>-pf</code>, <code>-lf</code> a název karty — nebo místo nich použijte <code>ifdown enp0s3</code> a <code>ifup enp0s3</code>, které dělají totéž. Logy: Debian 13 nemá ve výchozí instalaci <code>/var/log/syslog</code> (není rsyslog) — použijte <code>journalctl</code>.</p>",
+      checklist: [
+        "Obnovte IP adresu klienta: <code>dhclient -r</code> · <code>dhclient -v</code> (se soubory a kartou, které používá ifupdown).",
+        "Ověřte přidělenou IP adresu: <code>ip a</code>",
+        "Ověřte DNS hostname klienta: <code>dig klient.vyuka.cz</code>",
+        "Volitelně zkontrolujte logy klienta: <code>/var/log/syslog</code> nebo <code>dhclient -v</code> (v Debianu 13: <code>journalctl -t dhclient</code>; log serveru <code>journalctl -u isc-dhcp-server</code>)."
+      ],
+      extra: cmd(`
+# ===== 1. uvolnění pronájmu — stejné soubory jako ifupdown (Klient) =====
+sudo dhclient -r -v -pf /run/dhclient.enp0s3.pid -lf /var/lib/dhcp/dhclient.enp0s3.leases enp0s3
+| DHCPRELEASE of 192.168.1.10 on enp0s3 to 192.168.1.1 port 67
+ip -4 a show enp0s3                    # IPv4 adresa zmizela, dhclient neběží
+ps -C dhclient                         # nic
+
+# ===== 2. nový pronájem =====
+sudo dhclient -v -pf /run/dhclient.enp0s3.pid -lf /var/lib/dhcp/dhclient.enp0s3.leases enp0s3
+| DHCPDISCOVER on enp0s3 to 255.255.255.255 port 67 interval 3
+| DHCPOFFER of 192.168.1.2 from 192.168.1.1
+| DHCPREQUEST for 192.168.1.2 on enp0s3 to 255.255.255.255 port 67
+| DHCPACK of 192.168.1.2 from 192.168.1.1
+| bound to 192.168.1.2 -- renewal in 1395 seconds.
+
+# varianta přes ifupdown (dělá totéž):
+# sudo ifdown enp0s3 && sudo ifup enp0s3
+
+# past — holé příkazy, když kartu nahodil ifupdown:
+# sudo dhclient -r     → hledá /run/dhclient.pid, adresa .10 zůstane
+# sudo dhclient -v     → spustí DRUHÉHO dhclienta (jiný soubor pronájmů)
+
+# ===== 3. ověření =====
+ip a show enp0s3
+|     inet 192.168.1.2/24 brd 192.168.1.255 scope global dynamic enp0s3
+grep -E 'fixed-address|host-name|domain-name' /var/lib/dhcp/dhclient.enp0s3.leases | tail -4
+|   fixed-address 192.168.1.2;
+|   option host-name "klient";
+|   option domain-name "vyuka.cz";
+dig klient.vyuka.cz
+| ;; flags: qr aa rd ra; …
+| klient.vyuka.cz.   …  IN  A  192.168.1.2
+| ;; SERVER: 192.168.1.1#53(192.168.1.1) (UDP)
+ping -c 2 server.vyuka.cz               # komunikace Klient → Server
+ping -c 2 www.seznam.cz                 # brána a NAT fungují i s DHCP
+
+# ===== 4. logy =====
+journalctl -t dhclient -n 10            # Klient
+sudo journalctl -u isc-dhcp-server -n 10   # Server
+| dhcpd[…]: DHCPRELEASE of 192.168.1.10 from 00:0c:29:3a:5b:7c (klient) via enp0s8 (found)
+| dhcpd[…]: DHCPDISCOVER from 00:0c:29:3a:5b:7c via enp0s8
+| dhcpd[…]: DHCPOFFER on 192.168.1.2 to 00:0c:29:3a:5b:7c via enp0s8
+| dhcpd[…]: DHCPREQUEST for 192.168.1.2 (192.168.1.1) from 00:0c:29:3a:5b:7c via enp0s8
+| dhcpd[…]: DHCPACK on 192.168.1.2 to 00:0c:29:3a:5b:7c via enp0s8
+ls /var/log/syslog
+| ls: cannot access '/var/log/syslog': No such file or directory   # bez balíku rsyslog
+`) + answers([
+        ["Proč teď .2", "Server našel MAC adresu Klienta v deklaraci <code>host klient</code> a nabídl <code>fixed-address</code> 192.168.1.2. Teď už adresa souhlasí se záznamem A v zóně — <code>dig klient.vyuka.cz</code> vrací 192.168.1.2 s příznakem <code>aa</code> od vašeho BINDu."],
+        ["Kdybych vynechal -r", "Klient by po startu požádal o starou adresu .10 (DHCPREQUEST). Server s <code>authoritative;</code> by odpověděl DHCPNAK a Klient by začal znovu od DISCOVER — výsledek je stejný (.2), jen v logu uvidíte NAK. Vyzkoušejte v rozšiřující úloze."],
+        ["Hostname", "DHCP poslalo <code>host-name \"klient\"</code> a <code>domain-name \"vyuka.cz\"</code> (soubor pronájmů). dhclient-script jméno počítače nemění, protože Klient už jméno <code>klient</code> má (mění jen prázdné nebo <code>localhost</code>). Plné jméno klient.vyuka.cz v síti zajišťuje DNS."],
+        ["BIND na Klientovi", "Při uvolnění zmizela adresa 192.168.1.2 i BINDu na Klientovi. Když <code>dig @192.168.1.2 vyuka.cz SOA</code> neodpoví, přimějte named znovu projít adresy karet: <code>sudo rndc reconfig</code> (nebo <code>sudo systemctl restart named</code>)."]
+      ])
+    },
+    {
+      num: "E", en: "Požadované výstupy", title: "ČÁST E – POŽADOVANÉ VÝSTUPY",
+      body: "<p>⏱ orientačně 5 min. Zkontrolujte a doložte do protokolu:</p>",
+      checklist: [
+        "Klient získal IP adresu 192.168.1.2 a hostname klient.vyuka.cz.",
+        "Komunikace server–klient je funkční.",
+        "DHCP server funguje a přiděluje adresy dle konfigurace."
+      ],
+      extra: answers([
+        ["Čím to doložit", "<b>1.</b> výpis <code>dhclient -v</code> s DHCPACK of 192.168.1.2, <code>ip a</code>, řádky <code>host-name</code> a <code>domain-name</code> ze souboru pronájmů a <code>dig klient.vyuka.cz</code> → 192.168.1.2. <b>2.</b> <code>ping</code> ze Klienta na server.vyuka.cz a zpět, výchozí brána 192.168.1.1 v <code>ip route</code>. <b>3.</b> <code>systemctl status isc-dhcp-server</code>, log s DORA, pronájem .10 v <code>dhcpd.leases</code> z části B a přidělení .2 podle MAC z části D."]
+      ])
+    },
+    {
+      num: "F", en: "Otázky k zopakování", title: "ČÁST F – TEORETICKÉ OTÁZKY K ZOPAKOVÁNÍ",
+      body: "<p>⏱ orientačně 5 min, dokončete doma. Odpovědi napište do protokolu vlastními slovy.</p>",
+      checklist: [
+        "Jaký je rozdíl mezi statickou a dynamickou IP adresou?",
+        "K čemu slouží MAC adresa při statické rezervaci DHCP?",
+        "Jak DHCP klient získává IP adresu ze serveru?",
+        "Jak ověřit, že klient získal správnou IP a hostname?",
+        "Co se stane, pokud se změní MAC adresa klienta?",
+        "Jaký je význam příkazů <code>dhclient -r</code> a <code>dhclient -v</code>?"
+      ],
+      extra: answers([
+        ["1 Statická × dynamická", "Statická adresa je pevně daná — buď ručně v <code>/etc/network/interfaces</code> (Klient do dnešní hodiny), nebo statickou rezervací na DHCP serveru (pokaždé stejná). Dynamická adresa je z rozsahu, jen pronajatá na dobu pronájmu a po jeho vypršení či uvolnění ji může dostat jiný počítač."],
+        ["2 MAC adresa", "Podle MAC adresy (<code>hardware ethernet</code>) DHCP server pozná konkrétní kartu — je ve zprávě DHCPDISCOVER (pole chaddr). Když se shoduje s deklarací <code>host</code>, dostane počítač <code>fixed-address</code>."],
+        ["3 Jak klient získá adresu", "DORA: DHCPDISCOVER (broadcast, 0.0.0.0:68 → 255.255.255.255:67) → DHCPOFFER → DHCPREQUEST (broadcast s identifikátorem vybraného serveru) → DHCPACK s parametry. Pak dhclient-script nastaví adresu, bránu a resolv.conf; v T1 (50 % doby) klient pronájem obnovuje."],
+        ["4 Ověření", "<code>ip a</code> (adresa), <code>ip route</code> (brána), <code>cat /etc/resolv.conf</code> (doména, DNS), soubor <code>/var/lib/dhcp/dhclient.enp0s3.leases</code> (host-name, domain-name, server), <code>dig klient.vyuka.cz</code>; na Serveru log a <code>dhcpd.leases</code>."],
+        ["5 Změna MAC", "Server kartu v deklaraci <code>host</code> nenajde a dá jí dynamickou adresu z rozsahu (.10–.254). Rezervace 192.168.1.2 zůstane volná, záznam <code>klient</code> v DNS pak ukazuje na adresu, kterou Klient nemá. Řešení: opravit MAC v <code>dhcpd.conf</code> a restartovat službu. (VMware může MAC změnit např. při kopírování VM.)"],
+        ["6 dhclient -r a -v", "<code>-r</code> (release) pošle DHCPRELEASE, odebere adresu z karty a ukončí běžícího dhclienta podle PID souboru. <code>-v</code> (verbose) vypíše průběh získání pronájmu. Pro kartu spravovanou ifupdownem je potřeba stejný PID soubor a soubor pronájmů: <code>-pf /run/dhclient.enp0s3.pid -lf /var/lib/dhcp/dhclient.enp0s3.leases enp0s3</code>."]
+      ])
+    },
+    {
+      num: "G", en: "Rozšiřující úlohy", title: "ČÁST G – ROZŠIŘUJÍCÍ ÚLOHY (pro rychlejší týmy)",
+      body: "<p>Nepovinné — každá úloha je podkladem pro hodnocení „nad rámec“.</p>",
+      checklist: [
+        "<b>G1 · DORA v síti:</b> na Serveru nainstalujte <code>tcpdump</code>, spusťte zachytávání na intranetové kartě (porty 67 a 68) a na Klientovi obnovte pronájem. Najděte všechny čtyři zprávy a zapište, které šly broadcastem.",
+        "<b>G2 · DHCPNAK:</b> dočasně rezervaci zakomentujte, Klientovi obnovte pronájem (dostane .10), rezervaci vraťte a restartujte jen kartu Klienta <b>bez</b> uvolnění (<code>dhclient -x …</code>, pak <code>dhclient -v …</code>). Najděte v logu DHCPNAK a vysvětlete ho.",
+        "<b>G3 · Změna MAC:</b> v nastavení VM Klienta (Network Adapter → Advanced) vygenerujte novou MAC adresu, obnovte pronájem a zapište, jakou adresu Klient dostal a proč. Pak MAC v rezervaci opravte.",
+        "<b>G4 · Reverzní dotaz:</b> máte-li z kapitoly 11 reverzní zónu, ověřte <code>dig -x 192.168.1.2</code> a <code>dig -x 192.168.1.10</code>. Proč jedna adresa jméno má a druhá ne?"
+      ],
+      extra: cmd(`
+# ===== G1 — zachycení DORA (Server) =====
+sudo apt install tcpdump
+sudo tcpdump -n -i enp0s8 port 67 or port 68
+| IP 0.0.0.0.68 > 255.255.255.255.67: BOOTP/DHCP, Request from 00:0c:29:3a:5b:7c …   # DISCOVER
+| IP 192.168.1.1.67 > 192.168.1.2.68: BOOTP/DHCP, Reply …                             # OFFER
+| IP 0.0.0.0.68 > 255.255.255.255.67: BOOTP/DHCP, Request …                           # REQUEST
+| IP 192.168.1.1.67 > 192.168.1.2.68: BOOTP/DHCP, Reply …                             # ACK
+# podrobněji: sudo tcpdump -n -v -i enp0s8 port 67 or port 68  (DHCP-Message Option 53)
+
+# ===== G2 — DHCPNAK (Klient, po návratu rezervace) =====
+sudo dhclient -x -pf /run/dhclient.enp0s3.pid -lf /var/lib/dhcp/dhclient.enp0s3.leases enp0s3
+sudo dhclient -v -pf /run/dhclient.enp0s3.pid -lf /var/lib/dhcp/dhclient.enp0s3.leases enp0s3
+| DHCPREQUEST for 192.168.1.10 on enp0s3 to 255.255.255.255 port 67
+| DHCPNAK from 192.168.1.1
+| DHCPDISCOVER on enp0s3 to 255.255.255.255 port 67 interval 3
+| DHCPOFFER of 192.168.1.2 from 192.168.1.1
+| DHCPACK of 192.168.1.2 from 192.168.1.1
+
+# ===== G4 — reverzní dotaz =====
+dig -x 192.168.1.2 +short
+| klient.vyuka.cz.
+dig -x 192.168.1.10 +short
+| (nic — pro dynamickou adresu PTR záznam není)
+`) + answers([
+        ["G1", "DISCOVER a REQUEST jdou broadcastem ze zdroje 0.0.0.0 — klient v tu chvíli adresu ještě nemá (REQUEST jde broadcastem, aby se o výběru dozvěděly i ostatní servery). OFFER a ACK posílá server; podle příznaku broadcast ve zprávě klienta je pošle buď přímo na nabízenou adresu, nebo broadcastem. tcpdump označuje DHCP jako BOOTP — DHCP je jeho rozšíření a používá stejný formát zpráv."],
+        ["G2", "<code>-x</code> ukončí dhclienta bez uvolnění, pronájem .10 zůstane v souboru Klienta. Nový dhclient o něj požádá (INIT-REBOOT), autoritativní server ví, že pro tuto MAC platí .2, a odpoví DHCPNAK. Ověřeno s ISC DHCP 4.4.3-P1."],
+        ["G3", "S novou MAC adresou server deklaraci host nenajde → dynamická adresa z rozsahu (první volná). Rezervace 192.168.1.2 zůstane nevyužitá a záznam A klient.vyuka.cz přestane platit."],
+        ["G4", "PTR záznam existuje jen pro 192.168.1.2 — zapsali jste ho ručně do reverzní zóny. Pro dynamické adresy by ho musel zapisovat DHCP server přes DDNS."]
+      ])
+    }
+  ];
+
+  var ARTIFACT_TEXT = "Protokol „DHCP server ISC-dhcp-server pro intranet Školy X“ — obsah: /etc/default/isc-dhcp-server, dhcpd.conf ve dvou stavech (jen rozsah 192.168.1.10–254 · s rezervací pro Klienta) se zdůvodněním dob pronájmu, výstup dhcpd -t a systemctl status isc-dhcp-server, /etc/network/interfaces Klienta, výpisy dhclient -v (adresa z rozsahu i 192.168.1.2), ip a, ip route, /etc/resolv.conf a soubor pronájmů Klienta, výpis dhcpd.leases, log serveru se zprávami DORA, dig klient.vyuka.cz před rezervací a po ní a ping Klient ↔ Server. K tomu odpovědi na teoretické otázky (část F), případně řešení rozšiřujících úloh.";
+
+  var REFLECT = [
+    "Co vás dnes překvapilo víc — že Klient po přechodu na DHCP dostal jinou adresu, než má v DNS, nebo že holé dhclient -r nic neudělalo? Jak jste na příčinu přišli?",
+    "Které počítače ve škole by podle vás měly mít statickou rezervaci a které stačí s dynamickou adresou? Proč?",
+    "Jak byste spolužákovi vysvětlili, proč DHCP server nesmí odpovídat do školní sítě?",
+    "Jak by se změnila správa DNS, kdyby DHCP server zapisoval záznamy sám (DDNS)? Co by to přineslo a jaká rizika by to mělo?"
+  ];
+
+  var SOURCES = [
+    {title:"dhcpd.conf(5) — isc-dhcp-server, Debian 13", url:"https://dyn.manpages.debian.org/trixie/isc-dhcp-server/dhcpd.conf.5.en.html", tag:"official", note:"subnet, range, host, fixed-address, authoritative, default/max-lease-time (výchozí 43200/86400 s), use-host-decl-names, log-facility, DDNS styly standard/interim."},
+    {title:"dhcpd(8) — isc-dhcp-server, Debian 13", url:"https://dyn.manpages.debian.org/trixie/isc-dhcp-server/dhcpd.8.en.html", tag:"official", note:"Spuštění serveru, volba -t (test konfigurace), -cf, -lf, výběr rozhraní."},
+    {title:"dhcpd.leases(5) — isc-dhcp-server, Debian 13", url:"https://dyn.manpages.debian.org/trixie/isc-dhcp-server/dhcpd.leases.5.en.html", tag:"official", note:"Formát databáze pronájmů /var/lib/dhcp/dhcpd.leases, binding state."},
+    {title:"dhclient(8) — isc-dhcp-client, Debian 13", url:"https://dyn.manpages.debian.org/trixie/isc-dhcp-client/dhclient.8.en.html", tag:"official", note:"-r, -x, -v, -1, -pf, -lf; soubor pronájmů klienta."},
+    {title:"dhclient.conf(5) — isc-dhcp-client, Debian 13", url:"https://dyn.manpages.debian.org/trixie/isc-dhcp-client/dhclient.conf.5.en.html", tag:"official", note:"send host-name, request, supersede, prepend."},
+    {title:"dhclient-script(8) — isc-dhcp-client, Debian 13", url:"https://dyn.manpages.debian.org/trixie/isc-dhcp-client/dhclient-script.8.en.html", tag:"official", note:"Zápis adresy, tras a /etc/resolv.conf po získání pronájmu."},
+    {title:"interfaces(5) — ifupdown, Debian 13", url:"https://manpages.debian.org/trixie/ifupdown/interfaces.5.en.html", tag:"official", note:"Metoda inet dhcp; ifupdown volá dhclient s -pf /run/dhclient.KARTA.pid a -lf /var/lib/dhcp/dhclient.KARTA.leases (ověřeno v binárce ifupdown)."},
+    {title:"Debian 13 — Release Notes, kap. 5.3.2 Deprecated components", url:"https://www.debian.org/releases/stable/release-notes/issues.html", tag:"official", note:"isc-dhcp zastaralé; náhrada klienta dhcpcd-base, náhrada serveru Kea."},
+    {title:"ISC — ISC DHCP Server has reached EOL", url:"https://www.isc.org/blogs/isc-dhcp-eol", tag:"official", note:"Poslední verze 4.4.3-P1 (5. 10. 2022), doporučení Kea."},
+    {title:"ISC dhcp-users — rezervace uvnitř rozsahu", url:"https://lists.isc.org/pipermail/dhcp-users/2014-June/017925.html", tag:"official", note:"Statická adresa ji z dynamického rozsahu nevyjme — rezervace musí ležet mimo range."},
+    {title:"RFC 2131 — Dynamic Host Configuration Protocol", url:"https://www.rfc-editor.org/rfc/rfc2131", tag:"official", note:"Zprávy DORA, NAK, RELEASE; porty 67/68; časovače T1 a T2; INIT-REBOOT."},
+    {title:"RFC 2132 — DHCP Options and BOOTP Vendor Extensions", url:"https://www.rfc-editor.org/rfc/rfc2132", tag:"official", note:"Volby routers, domain-name-servers, host-name, domain-name, lease time."},
+    {title:"RFC 2136 — Dynamic Updates in the DNS (DNS UPDATE)", url:"https://www.rfc-editor.org/rfc/rfc2136", tag:"official", note:"Princip DDNS, kterým DHCP server zapisuje záznamy do zóny."},
+    {title:"RFC 4701 — DHCID Resource Record", url:"https://www.rfc-editor.org/rfc/rfc4701", tag:"official", note:"Záznam DHCID pro DDNS ve stylu standard."},
+    {title:"ŠVP SPŠ EI Ostrava, kap. 6.17", url:"#", tag:"doc", note:"Interní dokument školy — výstupy tematického celku."}
+  ];
+
+  /* Komentáře ke krokům animace (obr. 1) — synchronizované s časem SVG (8 kroků × 3 s) */
+  var VIDEO_STEPS = [
+    [
+        "Krok 1 · DHCPDISCOVER",
+        "Klient ještě nemá adresu ani netuší, kde je DHCP server. Pošle proto broadcast: zdroj 0.0.0.0, port 68, cíl 255.255.255.255, port 67. Ve zprávě je jeho MAC adresa (chaddr). Broadcast se nedostane za router — DHCP server musí být ve stejné síti (nebo musí pomoct relay agent)."
+    ],
+    [
+        "Krok 2 · DHCPOFFER",
+        "dhcpd podle MAC adresy hledá deklaraci host { hardware ethernet … }. Žádnou nenajde, a tak vezme volnou adresu z range 192.168.1.10–254 (obvykle první, tedy .10) a nabídne ji i s dobou pronájmu."
+    ],
+    [
+        "Krok 3 · DHCPREQUEST",
+        "Klient nabídku přijme a znovu broadcastem o adresu požádá. Zpráva obsahuje identifikátor vybraného serveru (192.168.1.1) — případné další DHCP servery v síti tak vědí, že jejich nabídka nebyla vybrána."
+    ],
+    [
+        "Krok 4 · DHCPACK",
+        "Server přidělení potvrdí a pošle parametry: masku, bránu (option routers), DNS servery (domain-name-servers), doménu (domain-name) a dobu pronájmu. Pronájem zapíše do /var/lib/dhcp/dhcpd.leases."
+    ],
+    [
+        "Krok 5 · Klient je nastavený",
+        "dhclient předá parametry skriptu dhclient-script: ten nastaví adresu na kartu, výchozí bránu a přepíše /etc/resolv.conf (domain, search, nameserver). Pronájem si dhclient uloží do vlastního souboru dhclient.enp0s3.leases."
+    ],
+    [
+        "Krok 6 · Obnova pronájmu (T1)",
+        "Adresa je jen pronajatá. V polovině doby pronájmu (T1) Klient pošle DHCPREQUEST přímo svému serveru (unicast) a dostane DHCPACK s novým koncem. Když server mlčí, v 87,5 % doby (T2) zkusí broadcast; po vypršení pronájmu adresu přestane používat."
+    ],
+    [
+        "Krok 7 · DHCPNAK",
+        "Správce přidal rezervaci host klient → 192.168.1.2. Klient po restartu žádá o svou starou adresu .10. Server je authoritative, ví, že pro tuto MAC adresu platí .2, a pošle DHCPNAK. Klient začne znovu od DISCOVER a dostane 192.168.1.2. Bez authoritative by server žádost jen ignoroval."
+    ],
+    [
+        "Krok 8 · DHCPRELEASE",
+        "Příkazem dhclient -r Klient pronájem vrátí (DHCPRELEASE, unicast na server), odebere adresu z karty a dhclient skončí. Protokol uvolnění nevyžaduje — bez něj adresa zůstane obsazená do konce pronájmu."
+    ]
+];
+
+
+/* ==========================================================================
+   VYKRESLENÍ
+   ========================================================================== */
+
+
+  document.getElementById("ct-label").textContent = TOPIC.ctLabel;
+  document.getElementById("h1-title").textContent = "Operační systém Linux — " + TOPIC.title;
+  document.title = TOPIC.num + " " + TOPIC.title + " · Operační systém Linux";
+  document.getElementById("foot-num").textContent = "Kapitola " + TOPIC.num;
+
+  var chipRow = document.getElementById("chip-row");
+  chipRow.innerHTML =
+    '<span class="chip"><span class="dot"></span>Kapitola ' + TOPIC.num + '</span>' +
+    '<span class="chip">' + TOPIC.hours + '</span>' +
+    '<span class="chip">Engage → Investigate → Act → Evaluate</span>';
+
+  // subnav (6 sekcí — vč. Hodnocení)
+  var SECTIONS = [
+    {id:"vyzva", num:"01", label:"Výzva"},
+    {id:"zkoumani", num:"02", label:"Zkoumání"},
+    {id:"reseni", num:"03", label:"Řešení"},
+    {id:"hodnoceni", num:"04", label:"Hodnocení"},
+    {id:"reflexe", num:"05", label:"Reflexe"},
+    {id:"zdroje", num:"06", label:"Zdroje"}
+  ];
+  var subnav = document.getElementById("subnav");
+  SECTIONS.forEach(function(s){
+    var a = document.createElement("a");
+    a.href = "#" + s.id;
+    a.dataset.target = s.id;
+    a.innerHTML = '<span class="num">'+s.num+'</span>'+s.label;
+    subnav.appendChild(a);
+  });
+
+  // engage card
+  var eCard = document.getElementById("engage-card");
+  eCard.innerHTML =
+    '<div class="row"><span class="label">Big Idea</span><span class="val">'+ENGAGE.bigIdea+'</span></div>' +
+    '<div class="row"><span class="label">Essential Question</span><span class="val"><b>'+ENGAGE.eq+'</b></span></div>' +
+    '<div class="row"><span class="label">Challenge</span><span class="val">'+ENGAGE.challenge+'</span></div>';
+
+  // guiding questions
+  var gqEl = document.getElementById("gq-list");
+  INVESTIGATE.guidingQuestions.forEach(function(q){
+    var li = document.createElement("li");
+    li.textContent = q;
+    gqEl.appendChild(li);
+  });
+
+  // resources
+  var resEl = document.getElementById("resources");
+  INVESTIGATE.resources.forEach(function(r){
+    var det = document.createElement("details");
+    det.className = "cheat";
+    var tagHtml = r.tag === "official"
+      ? '<span class="src-tag official">Oficiální</span>'
+      : '<span class="src-tag doc">Materiál školy</span>';
+    det.innerHTML =
+      '<summary>'+r.title+tagHtml+'</summary>' +
+      '<div class="cheat-body"><ul>' + r.items.map(function(i){return '<li>'+i+'</li>';}).join("") + '</ul></div>';
+    resEl.appendChild(det);
+  });
+
+  // quiz
+  var quizBody = document.getElementById("quiz-body");
+  var quizProgress = document.getElementById("quiz-progress");
+  var qCorrect = 0;
+  function updateQuizProgress(){
+    quizProgress.textContent = qCorrect + " / " + QUIZ.length + " správně";
+  }
+  QUIZ.forEach(function(item, qi){
+    var qDiv = document.createElement("div");
+    qDiv.className = "q";
+    var optsHtml = item.opts.map(function(o, oi){
+      return '<button type="button" class="opt" data-qi="'+qi+'" data-oi="'+oi+'">'+o+'</button>';
+    }).join("");
+    qDiv.innerHTML =
+      '<div class="q-text">'+(qi+1)+'. '+item.q+'</div>' +
+      '<div class="opts">'+optsHtml+'</div>' +
+      '<div class="explain" id="explain-'+qi+'">'+item.explain+'</div>';
+    quizBody.appendChild(qDiv);
+  });
+  updateQuizProgress();
+
+  quizBody.addEventListener("click", function(e){
+    var btn = e.target.closest(".opt");
+    if(!btn) return;
+    var qi = +btn.dataset.qi, oi = +btn.dataset.oi;
+    var qDiv = btn.closest(".q");
+    if(qDiv.dataset.answered) return;
+    qDiv.dataset.answered = "1";
+    var buttons = qDiv.querySelectorAll(".opt");
+    buttons.forEach(function(b){ b.disabled = true; });
+    if(oi === QUIZ[qi].correct){
+      btn.classList.add("correct");
+      qCorrect++;
+    } else {
+      btn.classList.add("wrong");
+      buttons[QUIZ[qi].correct].classList.add("correct");
+    }
+    qDiv.querySelector(".explain").classList.add("show");
+    updateQuizProgress();
+  });
+
+  function wrapSolution(html){
+    // Skryje blok s Linux příkazy za rozklikávací "Zobrazit řešení" — student má úkol
+    // nejdřív zkusit vyřešit sám, příkazy slouží jen ke kontrole/nápovědě.
+    if(!html) return "";
+    return '<details class="solution"><summary>Zobrazit řešení</summary><div class="solution-body">'+html+'</div></details>';
+  }
+
+  // ACT phases
+  var actEl = document.getElementById("act-phases");
+  ACT.forEach(function(phase){
+    var div = document.createElement("div");
+    div.className = "act-phase";
+    var itemsHtml = phase.checklist.map(function(c, ci){
+      var id = "chk-"+phase.num+"-"+ci;
+      return '<li><input type="checkbox" id="'+id+'"><label for="'+id+'">'+c+'</label></li>';
+    }).join("");
+    div.innerHTML =
+      '<div class="act-phase-head"><span class="ap-num">'+phase.num+'</span><h4>'+phase.title+'</h4><span class="ap-en">'+phase.en+'</span></div>' +
+      '<div class="act-phase-body">'+phase.body+'<ul class="checklist">'+itemsHtml+'</ul>'+wrapSolution(phase.extra)+'</div>';
+    actEl.appendChild(div);
+  });
+
+  var actBar = document.getElementById("act-bar");
+  var actLabel = document.getElementById("act-label");
+  function updateActProgress(){
+    var boxes = actEl.querySelectorAll('input[type=checkbox]');
+    var done = 0;
+    boxes.forEach(function(b){
+      var li = b.closest("li");
+      if(b.checked){ done++; li.classList.add("done"); } else { li.classList.remove("done"); }
+    });
+    var pct = boxes.length ? Math.round(done/boxes.length*100) : 0;
+    actBar.style.width = pct + "%";
+    actLabel.textContent = done + " / " + boxes.length + " kroků hotovo";
+  }
+  actEl.addEventListener("change", function(e){
+    if(e.target.type === "checkbox") updateActProgress();
+  });
+  updateActProgress();
+
+  document.getElementById("artifact-text").textContent = ARTIFACT_TEXT;
+
+  // hodnocení — sebehodnocení checklist
+  var evalEl = document.getElementById("eval-checklist");
+  var evalBar = document.getElementById("eval-bar");
+  var evalLabel = document.getElementById("eval-label");
+  function updateEvalProgress(){
+    var boxes = evalEl.querySelectorAll('input[type=checkbox]');
+    var done = 0;
+    boxes.forEach(function(b){
+      var li = b.closest("li");
+      if(b.checked){ done++; li.classList.add("done"); } else { li.classList.remove("done"); }
+    });
+    var pct = boxes.length ? Math.round(done/boxes.length*100) : 0;
+    evalBar.style.width = pct + "%";
+    evalLabel.textContent = done + " / " + boxes.length + " zvládnuto";
+  }
+  evalEl.addEventListener("change", function(e){
+    if(e.target.type === "checkbox") updateEvalProgress();
+  });
+  updateEvalProgress();
+
+  // reflect
+  var refEl = document.getElementById("reflect-grid");
+  REFLECT.forEach(function(q, i){
+    var div = document.createElement("div");
+    div.className = "reflect-q";
+    div.innerHTML = '<p class="rq-text">'+(i+1)+'. '+q+'</p><textarea placeholder="Vaše odpověď…"></textarea>';
+    refEl.appendChild(div);
+  });
+
+  // sources
+  var srcBody = document.getElementById("src-body");
+  SOURCES.forEach(function(s){
+    var tr = document.createElement("tr");
+    var tagHtml = s.tag === "official"
+      ? '<span class="src-tag official">Oficiální</span>'
+      : '<span class="src-tag doc">Materiál školy</span>';
+    tr.innerHTML =
+      '<td><a href="'+s.url+'" target="_blank" rel="noopener">'+s.title+'</a></td>' +
+      '<td>'+tagHtml+'</td>' +
+      '<td>'+s.note+'</td>';
+    srcBody.appendChild(tr);
+  });
+
+  // scrollspy
+  var navLinks = subnav.querySelectorAll("a");
+  var sectionEls = SECTIONS.map(function(s){ return document.getElementById(s.id); });
+  function setActive(id){
+    navLinks.forEach(function(a){ a.classList.toggle("active", a.dataset.target === id); });
+  }
+  if("IntersectionObserver" in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if(entry.isIntersecting){ setActive(entry.target.id); }
+      });
+    }, {rootMargin: "-45% 0px -50% 0px", threshold: 0});
+    sectionEls.forEach(function(el){ if(el) io.observe(el); });
+  }
+  setActive("vyzva");
+
+  // Tlačítka „Zastavit animaci“ — SMIL animace v SVG (pauseAnimations/unpauseAnimations).
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelectorAll(".svg-figure").forEach(function(fig){
+    var svg = fig.querySelector("svg"), btn = fig.querySelector(".anim-toggle");
+    if(!svg || !btn || !svg.pauseAnimations) { if(btn) btn.style.display = "none"; return; }
+    function set(paused){
+      if(paused){ svg.pauseAnimations(); btn.textContent = "▶ Spustit animaci"; }
+      else { svg.unpauseAnimations(); btn.textContent = "⏸ Zastavit animaci"; }
+      btn.setAttribute("aria-pressed", paused ? "true" : "false");
+    }
+    btn.addEventListener("click", function(){ set(!svg.animationsPaused()); });
+    if(reduce) set(true);
+  });
+
+
+  // „Video“ přehrávač animace přenosu zóny (obr. 2) — SMIL čas SVG + synchronizovaný komentář
+  (function(){
+    var svg = document.getElementById("dora-video");
+    var fig = document.getElementById("video-fig");
+    if(!svg || !fig) return;
+    var STEP = 3, N = VIDEO_STEPS.length, TOTAL = N * STEP;
+    var btnPlay = document.getElementById("vp-play"), bar = document.getElementById("vp-bar");
+    var timeEl = document.getElementById("vp-time"), track = document.getElementById("vp-track");
+    var tEl = document.getElementById("vp-title"), xEl = document.getElementById("vp-text");
+    var stepsEl = document.getElementById("vp-steps");
+    var ok = !!(svg.pauseAnimations && svg.getCurrentTime && svg.setCurrentTime);
+    var chips = [];
+    for(var i=0;i<N;i++){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "vp-step"; b.textContent = (i+1);
+      b.setAttribute("aria-label", VIDEO_STEPS[i][0]);
+      (function(k){ b.addEventListener("click", function(){ seek(k*STEP + 0.6); }); })(i);
+      stepsEl.appendChild(b); chips.push(b);
+    }
+    function fmt(s){ s = Math.floor(s); return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2); }
+    var last = -1;
+    function render(){
+      var t = ok ? (svg.getCurrentTime() % TOTAL) : 0;
+      var idx = Math.min(N-1, Math.floor(t / STEP));
+      bar.style.width = (t/TOTAL*100) + "%";
+      timeEl.textContent = fmt(t) + " / " + fmt(TOTAL);
+      if(idx !== last){
+        last = idx;
+        tEl.textContent = VIDEO_STEPS[idx][0];
+        xEl.textContent = VIDEO_STEPS[idx][1];
+        chips.forEach(function(c, j){ c.classList.toggle("active", j === idx); });
+      }
+      requestAnimationFrame(render);
+    }
+    function paused(){ return ok && svg.animationsPaused(); }
+    function setPaused(p){
+      if(!ok) return;
+      if(p){ svg.pauseAnimations(); btnPlay.textContent = "▶ Přehrát"; }
+      else { svg.unpauseAnimations(); btnPlay.textContent = "⏸ Pauza"; }
+      btnPlay.setAttribute("aria-pressed", p ? "true" : "false");
+    }
+    function seek(t){
+      if(!ok) return;
+      var base = svg.getCurrentTime() - (svg.getCurrentTime() % TOTAL);
+      svg.setCurrentTime(base + Math.max(0, Math.min(TOTAL - 0.05, t)));
+    }
+    function cur(){ return ok ? (svg.getCurrentTime() % TOTAL) : 0; }
+    btnPlay.addEventListener("click", function(){ setPaused(!paused()); });
+    document.getElementById("vp-restart").addEventListener("click", function(){ seek(0); setPaused(false); });
+    document.getElementById("vp-prev").addEventListener("click", function(){ var k = Math.floor(cur()/STEP); seek(Math.max(0,k-1)*STEP + 0.6); });
+    document.getElementById("vp-next").addEventListener("click", function(){ var k = Math.floor(cur()/STEP); seek(((k+1)%N)*STEP + 0.6); });
+    track.addEventListener("click", function(e){ var r = track.getBoundingClientRect(); seek((e.clientX - r.left)/r.width*TOTAL); });
+    if(!ok){ fig.querySelector(".vp-controls").style.display = "none"; }
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if(reduce) setPaused(true);
+    render();
+  })();
+
+})();
+</script>
+<script src="../assets/tuxik-agent.js" defer></script>
+</body>
+</html>
+

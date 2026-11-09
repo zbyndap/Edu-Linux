@@ -1,0 +1,1675 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>9 DNS server BIND · Operační systém Linux</title>
+<meta name="description" content="DNS server BIND 9.20 v Debianu 13: konfigurační soubory (named.conf, options, local, root-hints), typy zón primary/secondary/forward, zónový soubor a typy záznamů (SOA, NS, A, AAAA, CNAME, MX, PTR, TXT), přenos zóny NOTIFY/AXFR (animace), praktická úloha vyuka.cz v modelu master–slave.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================================
+   KAPITOLA 9 — DNS server BIND — Edu-Linux (SPŠ EI Ostrava)
+   Vychází ze sdílené šablony kapitoly/_sablona-kapitoly.html a strukturně
+   z kapitol 12 a 8 — stejné HTML/CSS/vykreslovací JS (SMIL animace s tlačítkem
+   pozastavení, vzorové odpovědi .model-answers v „Zobrazit řešení“).
+   Přehrávač SMIL animace (.video-figure) z kapitoly 8 — zde animace
+   přenosu zóny (NOTIFY → SOA → AXFR), 10 kroků × 3 s.
+   ========================================================================= */
+:root{
+  --bg:#FFFFFF;
+  --surface:#F2F6F8;
+  --surface-2:#E6EEF1;
+  --border:#D7E3E8;
+  --ink:#1E2E38;
+  --ink-soft:#54666F;
+  --ink-faint:#8698A1;
+
+  --robot:#47657D;
+  --robot-deep:#2E4657;
+  --robot-tint:#EAF0F3;
+  --electric:#DBF02A;
+  --electric-deep:#71801A;
+  --electric-tint:#FAFBE6;
+
+  --accent:var(--robot);
+  --accent-ink:var(--robot-deep);
+
+  --good:#3F7455;
+  --good-tint:#E7F1EA;
+  --bad:#B5453B;
+  --bad-tint:#F6E9E7;
+
+  --radius:16px;
+  --radius-lg:20px;
+  --shadow-sm:0 1px 2px rgba(30,46,56,.06), 0 3px 10px rgba(30,46,56,.05);
+  --shadow-md:0 6px 20px rgba(30,46,56,.09), 0 1px 3px rgba(30,46,56,.07);
+
+  --pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Ctext x='0' y='16' font-family='monospace' font-size='14' fill='%2347657D' fill-opacity='0.09'%3E01%3C/text%3E%3Ctext x='36' y='40' font-family='monospace' font-size='14' fill='%2347657D' fill-opacity='0.09'%3E10%3C/text%3E%3Ctext x='0' y='64' font-family='monospace' font-size='14' fill='%2347657D' fill-opacity='0.09'%3E01%3C/text%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"JetBrains Mono","Lilex","Fira Code",Consolas,"SF Mono",Menlo,monospace;
+  font-size:15.5px; line-height:1.68; -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4{font-weight:700; letter-spacing:-.01em; text-wrap:balance; margin:0;}
+p{margin:0 0 1em 0;}
+a{color:inherit;}
+code{font-family:inherit; background:var(--surface); border:1px solid var(--border); border-radius:5px; padding:.05rem .35rem; font-size:.92em; color:var(--robot-deep);}
+.wrap{max-width:940px; margin:0 auto; padding:0 clamp(1rem,4vw,2rem) 5rem;}
+
+/* ---------- header ---------- */
+header.top{
+  border-bottom:2px solid var(--robot); padding:1.6rem clamp(1rem,4vw,1.6rem) 1.5rem; margin:0;
+  background-color:var(--robot-tint); background-image:var(--pattern);
+}
+.top-row{display:flex; align-items:flex-start; gap:1rem; justify-content:space-between; flex-wrap:wrap;}
+.brand-lockup{display:flex; align-items:center; gap:.85rem;}
+.ei-badge{
+  flex:none; width:44px; height:44px; border-radius:12px; background:var(--electric);
+  display:flex; align-items:center; justify-content:center;
+  font-weight:700; font-size:1.3rem; color:var(--robot-deep); letter-spacing:-.03em;
+  box-shadow:var(--shadow-sm);
+}
+.brand-text .brand-name{font-size:.95rem; font-weight:700; color:var(--robot-deep);}
+.brand-text .brand-tag{font-size:.72rem; color:var(--ink-faint); letter-spacing:.02em;}
+.back-link{font-size:.83rem; color:var(--robot-deep); background:#fff; border:1px solid var(--border); border-radius:999px; padding:.4rem .85rem; box-shadow:var(--shadow-sm); text-decoration:none; white-space:nowrap;}
+.back-link:hover{border-color:var(--robot);}
+.chapter-id{margin-top:1.3rem; max-width:760px;}
+.chapter-id .ct{font-size:.75rem; letter-spacing:.09em; text-transform:uppercase; color:var(--robot);}
+.chapter-id h1{font-size:clamp(1.5rem,3.4vw,2.05rem); margin-top:.25rem; color:var(--ink);}
+.chip-row{display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.9rem;}
+.chip{font-size:.76rem; font-weight:600; color:var(--robot-deep); background:#fff; border:1px solid var(--border); box-shadow:var(--shadow-sm); border-radius:999px; padding:.32rem .75rem; white-space:nowrap; display:inline-flex; align-items:center; gap:.35rem;}
+.chip .dot{width:7px; height:7px; border-radius:50%; background:var(--electric); box-shadow:0 0 0 1px var(--electric-deep) inset;}
+
+/* ---------- sticky sub-nav ---------- */
+nav.subnav{
+  position:sticky; top:0; z-index:20; background:rgba(255,255,255,.92); backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--border); box-shadow:0 2px 10px rgba(30,46,56,.05);
+}
+.subnav-inner{max-width:940px; margin:0 auto; padding:.65rem clamp(1rem,4vw,2rem); display:flex; gap:.45rem; overflow-x:auto; scrollbar-width:none;}
+.subnav-inner::-webkit-scrollbar{display:none;}
+.subnav-inner a{
+  flex:none; font-family:inherit; font-size:.83rem; font-weight:600; color:var(--ink-soft);
+  text-decoration:none; padding:.5rem .95rem; border-radius:999px; border:1px solid transparent;
+  display:flex; align-items:center; gap:.45rem; transition:background .15s ease,color .15s ease,border-color .15s ease;
+}
+.subnav-inner a .num{font-size:.72rem; opacity:.8; font-variant-numeric:tabular-nums;}
+.subnav-inner a:hover{background:var(--surface); border-color:var(--border);}
+.subnav-inner a.active{background:var(--robot); color:#fff; border-color:var(--robot); box-shadow:var(--shadow-sm);}
+
+/* ---------- sections ---------- */
+section{margin:3.2rem 0; scroll-margin-top:4.2rem;}
+.eyebrow{display:inline-flex; align-items:center; gap:.4rem; font-size:.72rem; letter-spacing:.1em; text-transform:uppercase; color:var(--robot); font-weight:700; margin-bottom:.5rem;}
+.eyebrow::before{content:""; width:8px; height:8px; border-radius:2px; background:var(--electric); box-shadow:0 0 0 1px var(--robot-deep) inset;}
+.eyebrow .phase-en{color:var(--ink-faint); font-weight:600; text-transform:none; letter-spacing:0; margin-left:.15rem;}
+section > h2{font-size:1.4rem; margin-bottom:.7rem;}
+section h3{font-size:1.05rem; margin:1.7rem 0 .8rem; color:var(--robot-deep);}
+section h4{font-size:.95rem; margin:1.3rem 0 .6rem; color:var(--robot-deep);}
+.lede{color:var(--ink-soft); margin-bottom:1.2rem; max-width:700px;}
+
+/* engage card */
+.engage-card{
+  background:linear-gradient(180deg,#fff,var(--robot-tint)); border:1px solid var(--border); border-left:5px solid var(--electric);
+  border-radius:0 var(--radius-lg) var(--radius-lg) 0; padding:1.5rem 1.6rem; box-shadow:var(--shadow-sm);
+}
+.engage-card .row{display:grid; grid-template-columns:auto 1fr; gap:.15rem 1rem; align-items:baseline; margin-bottom:.9rem;}
+.engage-card .row:last-child{margin-bottom:0;}
+.engage-card .label{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; font-weight:700; color:var(--robot); white-space:nowrap; padding-top:.15rem;}
+.engage-card .val{font-size:.95rem; color:var(--ink);}
+.engage-card .val b{color:var(--accent-ink);}
+.master-strip{
+  margin-top:1.1rem; display:flex; align-items:center; gap:.6rem; font-size:.82rem; color:var(--robot-deep);
+  background:var(--electric-tint); border:1px solid var(--electric); border-radius:var(--radius); padding:.6rem .9rem;
+}
+.master-strip svg{width:18px; height:18px; flex:none; color:var(--electric-deep);}
+
+/* poznámky / callout */
+.callout{margin:1rem 0 1.4rem; font-size:.87rem; color:var(--ink-soft); background:var(--surface); border-radius:var(--radius); padding:.9rem 1.05rem; border-left:3px solid var(--electric);}
+.callout b{color:var(--ink);}
+.callout ul{margin:.6rem 0 0 1.15rem; padding:0;}
+.callout li{margin-bottom:.3rem;}
+
+/* SVG diagramy — zenovský styl, karta s bílým pozadím */
+.svg-figure{margin:1rem 0 1.6rem; border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.2rem 1.3rem 1rem;}
+.svg-figure svg{width:100%; height:auto; display:block;}
+.svg-figure figcaption{margin-top:.8rem; font-size:.82rem; color:var(--ink-faint); text-align:center;}
+.flow-dot{ animation: flowMove 2.6s ease-in-out infinite; transform-origin:center; }
+.flow-dot.rev{ animation-direction:alternate-reverse; }
+@keyframes flowMove{
+  0%{ transform:translateY(0); opacity:.95; }
+  50%{ transform:translateY(-26px); opacity:.35; }
+  100%{ transform:translateY(0); opacity:.95; }
+}
+@keyframes flowMoveDown{
+  0%{ transform:translateY(0); opacity:.95; }
+  50%{ transform:translateY(26px); opacity:.35; }
+  100%{ transform:translateY(0); opacity:.95; }
+}
+.flow-dot.down{ animation-name: flowMoveDown; }
+@keyframes flowMoveRight{
+  0%{ transform:translateX(0); opacity:.25; }
+  15%{ opacity:1; }
+  85%{ opacity:1; }
+  100%{ transform:translateX(64px); opacity:.25; }
+}
+.flow-dot.right{ animation-name: flowMoveRight; animation-duration:2.2s; animation-timing-function:ease-in-out; }
+
+@keyframes flowLongRight{
+  0%{ transform:translateX(0); opacity:.2; }
+  10%{ opacity:1; }
+  90%{ opacity:1; }
+  100%{ transform:translateX(540px); opacity:.2; }
+}
+@keyframes flowLongLeft{
+  0%{ transform:translateX(0); opacity:.2; }
+  10%{ opacity:1; }
+  90%{ opacity:1; }
+  100%{ transform:translateX(-540px); opacity:.2; }
+}
+.flow-dot.longr{ animation-name: flowLongRight; animation-duration:3.4s; animation-timing-function:ease-in-out; }
+.flow-dot.longl{ animation-name: flowLongLeft; animation-duration:3.4s; animation-timing-function:ease-in-out; animation-delay:.9s; }
+
+/* štítky rodin adres (IPv4 / IPv6) */
+.fam{display:inline-block; font-size:.68rem; font-weight:700; letter-spacing:.03em; padding:.08rem .45rem; border-radius:999px; vertical-align:middle; white-space:nowrap;}
+.fam.v4{background:var(--robot-tint); color:var(--robot-deep); border:1px solid var(--robot);}
+.fam.v6{background:var(--electric-tint); color:var(--electric-deep); border:1px solid var(--electric-deep);}
+
+/* guiding questions */
+.gq-list{list-style:none; padding:0; margin:0 0 1.2rem;}
+.gq-list li{position:relative; padding-left:1.6rem; margin-bottom:.55rem; font-size:.93rem; color:var(--ink-soft);}
+.gq-list li::before{content:"?"; position:absolute; left:0; top:-.05rem; color:#fff; background:var(--robot); width:1.1rem; height:1.1rem; border-radius:5px; font-weight:700; font-size:.68rem; display:flex; align-items:center; justify-content:center;}
+
+/* resources / cheat sheet */
+details.cheat{margin:1rem 0 1.4rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); overflow:hidden;}
+details.cheat summary{padding:.75rem 1.05rem; cursor:pointer; font-size:.86rem; font-weight:700; color:var(--accent-ink); list-style:none;}
+details.cheat summary::-webkit-details-marker{display:none;}
+details.cheat summary::before{content:"▸ "; color:var(--electric-deep);}
+details.cheat[open] summary::before{content:"▾ ";}
+details.cheat .cheat-body{padding:0 1.15rem 1.05rem; font-size:.87rem; color:var(--ink-soft);}
+details.cheat ul{margin:.3rem 0 0; padding-left:1.1rem;}
+details.cheat li{margin-bottom:.4rem;}
+details.cheat li a{color:var(--accent-ink); font-weight:600;}
+.src-tag{display:inline-block; font-size:.68rem; font-weight:700; letter-spacing:.03em; text-transform:uppercase; padding:.12rem .45rem; border-radius:999px; margin-left:.4rem; vertical-align:middle;}
+.src-tag.official{background:var(--good-tint); color:var(--good);}
+.src-tag.doc{background:var(--surface-2); color:var(--ink-soft);}
+
+/* tabulky sdílený vzhled */
+.src-table{width:100%; border-collapse:collapse; font-size:.87rem;}
+.src-table th{text-align:left; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint); font-weight:700; padding:.5rem .6rem; border-bottom:2px solid var(--border);}
+.src-table td{padding:.65rem .6rem; border-bottom:1px solid var(--border); vertical-align:top; color:var(--ink-soft);}
+.src-table td a{color:var(--accent-ink); font-weight:600; word-break:break-word;}
+.src-table tr:last-child td{border-bottom:none;}
+.src-table td b{color:var(--ink);}
+
+/* quiz */
+.quiz-box{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.3rem 1.4rem;}
+.quiz-progress{font-size:.8rem; color:var(--ink-faint); margin-bottom:.9rem; font-variant-numeric:tabular-nums;}
+.q{border-top:1px solid var(--border); padding:1.1rem 0;}
+.q:first-of-type{border-top:none; padding-top:0;}
+.q-text{font-weight:700; margin-bottom:.7rem; font-size:.95rem;}
+.opts{display:grid; gap:.5rem;}
+.opt{
+  text-align:left; border:1px solid var(--border); background:#fff; border-radius:var(--radius);
+  padding:.62rem .9rem; font-size:.89rem; cursor:pointer; color:var(--ink); font-family:inherit;
+  transition:border-color .12s ease, background .12s ease;
+}
+.opt:hover{border-color:var(--robot); background:var(--surface);}
+.opt[disabled]{cursor:default;}
+.opt.correct{background:var(--good-tint); border-color:var(--good); color:var(--good);}
+.opt.wrong{background:var(--bad-tint); border-color:var(--bad); color:var(--bad);}
+.explain{margin-top:.6rem; font-size:.85rem; color:var(--ink-soft); background:var(--surface); border-radius:var(--radius); padding:.65rem .85rem; display:none; border-left:3px solid var(--electric);}
+.explain.show{display:block;}
+
+/* ACT: sub-phases */
+.act-phase{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); margin-bottom:1.1rem; overflow:hidden;}
+.act-phase-head{display:flex; align-items:center; gap:.7rem; padding:1rem 1.3rem; background:var(--surface); border-bottom:1px solid var(--border);}
+.act-phase-head .ap-num{flex:none; width:28px; height:28px; border-radius:8px; background:var(--robot); color:#fff; font-weight:800; font-size:.82rem; display:flex; align-items:center; justify-content:center;}
+.act-phase-head h4{font-size:.95rem; margin:0; color:var(--ink);}
+.act-phase-head .ap-en{font-size:.72rem; color:var(--ink-faint); font-weight:600;}
+.act-phase-body{padding:1.1rem 1.3rem 1.3rem; font-size:.92rem; color:var(--ink-soft);}
+.act-phase-body p{margin-bottom:.8rem;}
+
+.checklist{list-style:none; padding:0; margin:.6rem 0 0;}
+.checklist li{display:flex; align-items:flex-start; gap:.65rem; padding:.5rem 0; border-top:1px solid var(--border);}
+.checklist li:first-child{border-top:none;}
+.checklist input[type=checkbox]{margin-top:.2rem; width:16px; height:16px; accent-color:var(--robot); flex:none; cursor:pointer;}
+.checklist label{font-size:.9rem; color:var(--ink); cursor:pointer;}
+.checklist li.done label{color:var(--ink-faint); text-decoration:line-through;}
+
+.progress-row{display:flex; align-items:center; gap:1rem; margin:1rem 0 0; flex-wrap:wrap;}
+.progress-track{flex:1 1 200px; height:10px; border-radius:99px; background:var(--surface-2); overflow:hidden; min-width:140px;}
+.progress-track > span{display:block; height:100%; background:linear-gradient(90deg,var(--robot),var(--electric)); border-radius:99px; transition:width .5s ease; width:0%;}
+.progress-label{font-size:.82rem; font-weight:700; color:var(--robot-deep); white-space:nowrap; font-variant-numeric:tabular-nums;}
+
+.artifact-box{
+  margin-top:1.3rem; display:flex; align-items:flex-start; gap:.7rem; padding:1rem 1.2rem;
+  border:1px dashed var(--robot); border-radius:var(--radius-lg); background:var(--robot-tint);
+}
+.artifact-box svg{width:22px; height:22px; flex:none; color:var(--robot); margin-top:.1rem;}
+.artifact-box .at{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; font-weight:700; color:var(--robot); margin-bottom:.2rem;}
+.artifact-box .av{font-size:.9rem; color:var(--ink);}
+
+/* příkazový blok (terminál) */
+pre.cmdblock{background:var(--robot-deep); color:#EAF3F7; border-radius:var(--radius); padding:.95rem 1.1rem; font-size:.82rem; line-height:1.65; overflow-x:auto; margin:.9rem 0 0;}
+pre.cmdblock code{font-family:inherit; background:none; border:none; padding:0; color:inherit; font-size:1em;}
+pre.cmdblock .c{color:#9FD1C7;}
+
+/* Řešení skryté za tlačítkem — studenti mají nejdřív hledat sami, příkazy jsou jen pro kontrolu */
+details.solution{margin-top:.9rem; border:1px solid var(--electric-deep); border-radius:var(--radius); background:var(--electric-tint); overflow:hidden;}
+details.solution summary{padding:.7rem 1.05rem; cursor:pointer; font-size:.84rem; font-weight:700; color:var(--electric-deep); list-style:none; user-select:none;}
+details.solution summary::-webkit-details-marker{display:none;}
+details.solution summary::before{content:"▸"; margin-right:.4em; display:inline-block;}
+details.solution[open] summary::before{content:"▾";}
+details.solution .solution-body{padding:.15rem 1.05rem 1.05rem;}
+details.solution .solution-body pre.cmdblock{margin-top:.6rem;}
+
+/* Hodnocení — rubrika */
+.rubric-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1.1rem; margin:1.2rem 0 1.6rem;}
+.rubric-card{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.1rem 1.3rem;}
+.rubric-card-head{display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.7rem; padding-bottom:.6rem; border-bottom:1px solid var(--border);}
+.rubric-card-head h4{font-size:.98rem; color:var(--robot-deep); margin:0;}
+.weight-badge{font-size:.72rem; font-weight:700; color:var(--robot-deep); background:var(--robot-tint); border:1px solid var(--border); border-radius:999px; padding:.2rem .6rem; white-space:nowrap;}
+.level-list{list-style:none; margin:0; padding:0; font-size:.86rem; color:var(--ink-soft);}
+.level-list li{padding:.45rem 0; border-top:1px solid var(--border);}
+.level-list li:first-child{border-top:none;}
+.level-list b{color:var(--ink);}
+
+/* reflect & share */
+.reflect-grid{display:grid; gap:1.3rem;}
+.reflect-q p.rq-text{font-size:.93rem; margin-bottom:.5rem; font-weight:700;}
+textarea{
+  width:100%; min-height:74px; border:1px solid var(--border); border-radius:var(--radius); padding:.7rem .9rem;
+  font-family:inherit; font-size:.87rem; color:var(--ink); resize:vertical; background:var(--surface);
+}
+textarea:focus{outline:2px solid var(--electric-deep); outline-offset:1px;}
+.share-note{margin-top:1.2rem; font-size:.83rem; color:var(--ink-soft); background:var(--surface); border-radius:var(--radius); padding:.8rem 1rem; border-left:3px solid var(--electric);}
+
+footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-top:1.2rem; font-size:.8rem; color:var(--ink-faint); display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem;}
+
+@media (max-width:600px){
+  .engage-card .row{grid-template-columns:1fr;}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none!important; transition:none!important;} html{scroll-behavior:auto;} }
+
+/* ---------- doplňky převzaté z kapitoly 12 ---------- */
+/* tlačítko pozastavení animace pod SVG diagramem */
+.anim-toggle{display:block; margin:.6rem auto 0; font-family:inherit; font-size:.76rem; font-weight:600; color:var(--robot-deep); background:#fff; border:1px solid var(--border); border-radius:999px; padding:.3rem .85rem; cursor:pointer;}
+.anim-toggle:hover{border-color:var(--robot); background:var(--surface);}
+
+/* datové tabulky v zadání ACT */
+.data-table{margin:.3rem 0 .4rem;}
+.data-table td{padding:.45rem .6rem;}
+
+
+/* vzorové odpovědi v rozbaleném řešení */
+.model-answers{margin-top:.9rem; background:#fff; border:1px solid var(--border); border-left:3px solid var(--robot); border-radius:var(--radius); padding:.8rem 1rem;}
+.model-answers .ma-head{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; font-weight:700; color:var(--robot); margin:0 0 .4rem;}
+.model-answers dl{margin:0;}
+.model-answers dt{font-weight:700; font-size:.86rem; color:var(--ink); margin-top:.55rem;}
+.model-answers dt:first-child{margin-top:0;}
+.model-answers dd{margin:.15rem 0 0; font-size:.86rem; color:var(--ink-soft);}
+.ap-num{min-width:2rem;}
+.lede code, .callout code, .src-table code, .model-answers code{overflow-wrap:anywhere;}
+
+/* ---------- KAPITOLA 8 — video přehrávač animace DNS dotazu ---------- */
+.video-figure{padding-bottom:1.1rem;}
+.vp-controls{display:flex; align-items:center; gap:.5rem; margin-top:.8rem; flex-wrap:wrap;}
+.vp-btn{font-family:inherit; font-size:.78rem; font-weight:700; color:var(--robot-deep); background:#fff; border:1px solid var(--border); border-radius:999px; padding:.35rem .8rem; cursor:pointer; white-space:nowrap;}
+.vp-btn:hover{border-color:var(--robot); background:var(--surface);}
+.vp-btn.primary{background:var(--robot); color:#fff; border-color:var(--robot);}
+.vp-btn.primary:hover{background:var(--robot-deep);}
+.vp-track{flex:1 1 160px; height:8px; border-radius:99px; background:var(--surface-2); overflow:hidden; cursor:pointer; min-width:120px;}
+.vp-track > span{display:block; height:100%; width:0%; background:linear-gradient(90deg,var(--robot),var(--electric));}
+.vp-time{font-size:.75rem; color:var(--ink-faint); font-variant-numeric:tabular-nums; min-width:5.5em; text-align:right;}
+.vp-steps{display:flex; gap:.3rem; flex-wrap:wrap; margin-top:.7rem;}
+.vp-step{font-family:inherit; width:2rem; height:2rem; border-radius:8px; border:1px solid var(--border); background:#fff; color:var(--ink-soft); font-size:.75rem; font-weight:700; cursor:pointer;}
+.vp-step:hover{border-color:var(--robot);}
+.vp-step.active{background:var(--electric); border-color:var(--electric-deep); color:var(--robot-deep);}
+.vp-caption{margin-top:.8rem; background:var(--surface); border-left:3px solid var(--electric); border-radius:var(--radius); padding:.75rem 1rem; min-height:5.2rem;}
+.vp-caption .vc-title{font-size:.86rem; font-weight:700; color:var(--robot-deep); margin-bottom:.25rem;}
+.vp-caption .vc-text{font-size:.85rem; color:var(--ink-soft);}
+/* rozbor výstupu dig */
+pre.digout{background:#fff; color:var(--ink); border:1px solid var(--border); border-radius:var(--radius); padding:.9rem 1rem; font-size:.78rem; line-height:1.6; overflow-x:auto; margin:.6rem 0 1rem;}
+pre.digout .m{display:inline-block; min-width:1.35rem; height:1.35rem; line-height:1.35rem; text-align:center; border-radius:6px; background:var(--electric); color:var(--robot-deep); font-weight:800; font-size:.7rem; margin-right:.35rem;}
+pre.digout .k{color:var(--robot); font-weight:700;}
+pre.digout .d{color:var(--ink-faint);}
+</style>
+</head>
+<body>
+<div class="wrap" style="padding-left:0;padding-right:0;">
+
+  <header class="top">
+    <div class="wrap" style="padding-bottom:0;">
+      <div class="top-row">
+        <div class="brand-lockup">
+          <div class="ei-badge">ei</div>
+          <div class="brand-text">
+            <div class="brand-name">&lt;spš ei Ostrava&gt;</div>
+            <div class="brand-tag">Střední průmyslová škola elektrotechniky a informatiky</div>
+          </div>
+        </div>
+        <a class="back-link" href="../index.html">← Rozcestník kapitol</a>
+      </div>
+      <div class="chapter-id">
+        <div class="ct" id="ct-label">Edu-Linux · Serverové služby</div>
+        <h1 id="h1-title">Operační systém Linux — DNS server BIND</h1>
+        <div class="chip-row" id="chip-row"></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="subnav" aria-label="Části kapitoly">
+    <div class="subnav-inner" id="subnav"></div>
+  </nav>
+
+  <div class="wrap">
+
+    <!-- ENGAGE -->
+    <section id="vyzva">
+      <span class="eyebrow">Engage <span class="phase-en">· Zapojení</span></span>
+      <h2>Výzva</h2>
+      <div class="engage-card" id="engage-card"></div>
+      <div class="master-strip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4a3 3 0 0 0 3 5M17 6h3a3 3 0 0 1-3 5"/><path d="M12 14v3M9 21h6M10 17h4v2a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1Z"/></svg>
+        <span id="master-note">V kapitole 10 jste se naučili DNS <b>číst</b> — ptát se nástroji dig, host a nslookup a rozebírat odpovědi. Dnes se role obrátí: Server i Klient Školy X dostanou vlastní DNS server <b>BIND 9</b> a doména <code>vyuka.cz</code> přestane žít jen v souborech <code>/etc/hosts</code>. Server bude zónu spravovat jako <b>primární</b> (master), Klient bude její <b>sekundární</b> (slave) kopie — když Server vypadne, jména dál fungují. Na tento DNS server budou navazovat další služby školy.</span>
+      </div>
+    </section>
+
+    <!-- INVESTIGATE -->
+    <section id="zkoumani">
+      <span class="eyebrow">Investigate <span class="phase-en">· Zkoumání</span></span>
+      <h2>BIND 9 — konfigurační soubory, zóny a záznamy</h2>
+      <p class="lede"><b>BIND 9</b> je nejrozšířenější DNS server; jeho démon se jmenuje <code>named</code>. Umí dvě role z kapitoly 8: <b>autoritativní server</b> (za své zóny odpovídá s příznakem <code>aa</code>) a <b>rekurzivní resolver s cache</b>. Kapitola vychází z aktuální stabilní verze <b>BIND 9.20</b>, kterou obsahuje Debian 13.</p>
+
+      <h3>Badatelské otázky</h3>
+      <ul class="gq-list" id="gq-list"></ul>
+
+      <!-- ===================== A — BIND V DEBIANU 13 ===================== -->
+      <h3>A · BIND 9 v Debianu 13</h3>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Co</th><th>V Debianu 13</th><th>Poznámka</th></tr></thead>
+          <tbody>
+            <tr><td><b>Balíky</b></td><td><code>bind9</code>, <code>bind9-dnsutils</code></td><td>server + nástroje <code>named-checkconf</code>, <code>named-checkzone</code>, <code>rndc</code>; <code>dig</code> je v <code>bind9-dnsutils</code> — na Serveru ho doinstalujte</td></tr>
+            <tr><td><b>Služba</b></td><td><code>named</code></td><td><code>bind9</code> je jen alias stejné služby</td></tr>
+            <tr><td><b>Konfigurace</b></td><td><code>/etc/bind/</code></td><td>named ji jen čte; sem patří i zónové soubory, které píšete vy</td></tr>
+            <tr><td><b>Pracovní adresář</b></td><td><code>/var/cache/bind/</code></td><td>sem named zapisuje — kopie zón sekundárního serveru, výpis cache</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p><b>Kam smí named zapisovat:</b> bezpečnostní modul AppArmor mu dovoluje psát jen do <code>/var/cache/bind</code> a <code>/var/lib/bind</code>. Soubor sekundární zóny proto nesmí být v <code>/etc/bind</code>, jinak přenos skončí chybou <i>permission denied</i>.</p>
+        <p style="margin-bottom:0;"><b>Koho se ptá <code>dig</code> bez <code>@</code>?</b> Serverů z <code>/etc/resolv.conf</code> (Klient 8.8.8.8 a 1.1.1.1, Server servery od DHCP školní sítě), ne vašeho BINDu. Svůj server oslovíte jen zápisem <code>dig @127.0.0.1 …</code> nebo <code>dig @192.168.1.1 …</code>. Aby se Server ptal sám sebe, nestačí přepsat <code>resolv.conf</code> (dhclient ho přepíše) — patří to do <code>/etc/dhcp/dhclient.conf</code> (<code>prepend domain-name-servers 127.0.0.1;</code>). V tomto zadání to nepotřebujete.</p>
+      </div>
+
+      <!-- ===================== B — KONFIGURAČNÍ SOUBORY ===================== -->
+      <h3>B · Konfigurační soubory BIND serveru</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Hlavní soubor <code>/etc/bind/named.conf</code> sám nic nenastavuje — jen vkládá (<code>include</code>) další soubory:</p>
+      <figure class="svg-figure">
+<svg viewBox="0 0 900 336" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgcft svgcfd" font-family="JetBrains Mono, Consolas, monospace">
+<title id="svgcft">Struktura konfigurace BIND 9 v Debianu 13</title>
+<desc id="svgcfd">Soubor named.conf vkládá tři soubory: named.conf.options s globálními volbami, named.conf.local s registrací vlastních zón a named.conf.root-hints se zónou typu hint. Volba directory v options určuje pracovní adresář /var/cache/bind. Zóny z named.conf.local odkazují na zónové soubory: primární zónu v /etc/bind, kterou píše správce, a sekundární kopii v /var/cache/bind, kterou zapisuje named ve formátu raw. Zóna hint odkazuje na soubor /usr/share/dns/root.hints z balíku dns-root-data.</desc>
+<text x="450" y="18" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">named.conf jen skládá části dohromady — vy upravujete hlavně options a local</text>
+<path d="M450 82 L450 104 M170 104 L730 104 M170 104 L170 128 M450 104 L450 128 M730 104 L730 128" stroke="#47657D" stroke-width="1.8" fill="none"/>
+<path d="M170 212 L125 262 M410 212 L345 262 M490 212 L560 262 M730 212 L777 262" stroke="#C9D6DC" stroke-width="1.8" fill="none" stroke-dasharray="5 4"/>
+<rect x="340" y="34" width="220" height="48" rx="14" fill="#2E4657"/>
+<text x="450" y="55" text-anchor="middle" font-size="12" font-weight="700" fill="#FFFFFF">/etc/bind/named.conf</text>
+<text x="450" y="72" text-anchor="middle" font-size="9.5" fill="#C9D6DC">jen 3 × include</text>
+<rect x="30" y="128" width="280" height="84" rx="12" fill="#FFFFFF" stroke="#47657D" stroke-width="1.6"/>
+<text x="170" y="150" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1E2E38">named.conf.options</text>
+<text x="170" y="168" text-anchor="middle" font-size="9.5" fill="#54666F">options { … } — globální volby</text>
+<text x="170" y="184" text-anchor="middle" font-size="9.5" fill="#2E4657">directory · recursion · allow-recursion</text>
+<text x="170" y="200" text-anchor="middle" font-size="9.5" fill="#2E4657">forwarders · listen-on · dnssec-validation</text>
+<rect x="320" y="128" width="260" height="84" rx="12" fill="#FAFBE6" stroke="#71801A" stroke-width="2"/>
+<text x="450" y="150" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1E2E38">named.conf.local</text>
+<text x="450" y="168" text-anchor="middle" font-size="9.5" fill="#54666F">registrace VAŠICH zón</text>
+<text x="450" y="184" text-anchor="middle" font-size="9.5" fill="#2E4657">zone "jméno" { type …; file …; };</text>
+<text x="450" y="200" text-anchor="middle" font-size="9.5" font-weight="700" fill="#71801A">sem přidáte vyuka.cz</text>
+<rect x="590" y="128" width="280" height="84" rx="12" fill="#FFFFFF" stroke="#47657D" stroke-width="1.6"/>
+<text x="730" y="150" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1E2E38">named.conf.root-hints</text>
+<text x="730" y="168" text-anchor="middle" font-size="9.5" fill="#54666F">zone "." { type hint; }</text>
+<text x="730" y="184" text-anchor="middle" font-size="9.5" fill="#2E4657">odkud začít rekurzi —</text>
+<text x="730" y="200" text-anchor="middle" font-size="9.5" fill="#2E4657">adresy kořenových serverů</text>
+<rect x="20" y="262" width="210" height="62" rx="12" fill="#EAF0F3" stroke="#C9D6DC" stroke-width="1.4"/>
+<text x="125" y="283" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">/var/cache/bind/</text>
+<text x="125" y="300" text-anchor="middle" font-size="9.5" fill="#54666F">pracovní adresář</text>
+<text x="125" y="315" text-anchor="middle" font-size="9.5" fill="#54666F">(directory, named_dump.db)</text>
+<rect x="245" y="262" width="200" height="62" rx="12" fill="#EAF0F3" stroke="#47657D" stroke-width="1.4"/>
+<text x="345" y="283" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">/etc/bind/db.ZÓNA</text>
+<text x="345" y="300" text-anchor="middle" font-size="9.5" fill="#54666F">zóna type primary</text>
+<text x="345" y="315" text-anchor="middle" font-size="9.5" fill="#54666F">text · píše správce</text>
+<rect x="460" y="262" width="200" height="62" rx="12" fill="#FAFBE6" stroke="#71801A" stroke-width="1.4"/>
+<text x="560" y="283" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">/var/cache/bind/db.ZÓNA</text>
+<text x="560" y="300" text-anchor="middle" font-size="9.5" fill="#54666F">zóna type secondary</text>
+<text x="560" y="315" text-anchor="middle" font-size="9.5" fill="#54666F">raw · zapisuje named</text>
+<rect x="675" y="262" width="205" height="62" rx="12" fill="#EAF0F3" stroke="#C9D6DC" stroke-width="1.4"/>
+<text x="777" y="283" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">/usr/share/dns/root.hints</text>
+<text x="777" y="300" text-anchor="middle" font-size="9.5" fill="#54666F">balík dns-root-data</text>
+<text x="777" y="315" text-anchor="middle" font-size="9.5" fill="#54666F">13 kořenových serverů</text>
+</svg>
+        <figcaption>Obr. 1 — Konfigurace BIND 9 v Debianu 13. Modře <code>include</code> z <code>named.conf</code>, čárkovaně odkazy na soubory a adresáře. Zónové soubory se podle zvyku jmenují <code>db.</code> + jméno zóny.</figcaption>
+      </figure>
+
+      <p class="lede" style="margin:.4rem 0 .6rem;"><b>Seznam konfiguračních souborů a jejich funkce:</b></p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Soubor</th><th>Funkce</th><th>Kdo ho píše</th></tr></thead>
+          <tbody>
+            <tr><td><code>/etc/bind/named.conf</code></td><td>hlavní konfigurační soubor — jen vkládá (<code>include</code>) tři následující</td><td>balík, neměnit</td></tr>
+            <tr><td><code>/etc/bind/named.conf.options</code></td><td>globální volby serveru v bloku <code>options { … };</code> — rekurze, forwardery, adresy</td><td>správce</td></tr>
+            <tr><td><code>/etc/bind/named.conf.local</code></td><td><b>registrace zón</b> — bloky <code>zone "jméno" { … };</code></td><td>správce</td></tr>
+            <tr><td><code>/etc/bind/named.conf.root-hints</code></td><td>registrace kořenové zóny <code>"."</code> typu <code>hint</code> — odkud začít rekurzi</td><td>balík, neměnit</td></tr>
+            <tr><td><code>/usr/share/dns/root.hints</code></td><td>seznam kořenových DNS serverů a jejich adres</td><td>balík <code>dns-root-data</code></td></tr>
+            <tr><td><code>/etc/bind/rndc.key</code></td><td>tajný klíč, kterým se příkaz <code>rndc</code> prokazuje službě named</td><td>vytvoří se při instalaci</td></tr>
+            <tr><td><code>/etc/default/named</code></td><td>parametry spuštění démona (<code>OPTIONS="-u bind"</code> — běh pod uživatelem bind)</td><td>balík, obvykle neměnit</td></tr>
+            <tr><td><code>/etc/bind/db.vyuka.cz</code></td><td><b>zónový soubor</b> zóny typu primary — záznamy SOA, NS, A, MX, CNAME…</td><td>správce (na Serveru)</td></tr>
+            <tr><td><code>/var/cache/bind/db.vyuka.cz</code></td><td>kopie zóny na sekundárním serveru (binární)</td><td>named (na Klientovi)</td></tr>
+            <tr><td><code>/var/cache/bind/named_dump.db</code></td><td>výpis cache po příkazu <code>rndc dumpdb -cache</code></td><td>named</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lede" style="margin:.4rem 0 .6rem;">Nejdůležitější volby v <code>options</code> a jejich výchozí hodnoty (platí, i když je v souboru nevidíte):</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Volba</th><th>Význam</th><th>Výchozí hodnota</th></tr></thead>
+          <tbody>
+            <tr><td><code>directory</code></td><td>pracovní adresář</td><td><code>/var/cache/bind</code></td></tr>
+            <tr><td><code>recursion</code>, <code>allow-recursion</code></td><td>zda a pro koho server dohledává cizí jména (cache)</td><td><code>yes</code>; jen lokální sítě — tedy i Klient</td></tr>
+            <tr><td><code>listen-on</code></td><td>na kterých adresách named poslouchá</td><td>všechny, port 53</td></tr>
+            <tr><td><code>forwarders</code></td><td>přeposílat cizí dotazy jinému resolveru</td><td>nepřeposílá</td></tr>
+            <tr><td><code>allow-transfer</code></td><td>kdo smí stáhnout celou zónu</td><td><b>nikdo</b> (<code>none</code>)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p style="margin-bottom:0;"><b>Syntaxe:</b> každý příkaz končí <b>středníkem</b>, i za závorkou bloku (<code>};</code>) a za každou adresou v seznamu (<code>{ 192.168.1.2; }</code>). Komentář začíná <code>//</code>. Chybějící středník odhalí <code>named-checkconf</code>.</p>
+      </div>
+
+      <!-- ===================== C — TYPY ZÓN ===================== -->
+      <h3>C · Typy zón</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Zónu zaregistrujete blokem <code>zone "jméno" { … };</code> v <code>named.conf.local</code>. Nejdůležitější je její <b>typ</b>:</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Typ</th><th>Co server se zónou dělá</th><th>Klauzule</th></tr></thead>
+          <tbody>
+            <tr><td><b><code>primary</code></b> (master)</td><td>má <b>hlavní kopii</b> zóny v souboru, který píše správce</td><td><code>file</code>, <code>allow-transfer</code></td></tr>
+            <tr><td><b><code>secondary</code></b> (slave)</td><td>má <b>kopii</b> stáhnutou z primárního serveru; také odpovídá autoritativně</td><td><code>file</code>, <code>primaries</code></td></tr>
+            <tr><td><b><code>forward</code></b></td><td>zónu nemá — dotazy na ni jen přeposílá jinému serveru</td><td><code>forwarders</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <p class="lede" style="margin:0 0 1rem;">Zadání používá obvyklá označení <b>master</b> a <b>slave</b> — v konfiguraci jim odpovídá <code>type primary;</code> a <code>type secondary;</code>.</p>
+
+      <!-- ===================== D — ZÓNOVÝ SOUBOR A ZÁZNAMY ===================== -->
+      <h3>D · Zónový soubor a typy záznamů</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Každý řádek zónového souboru je jeden <b>záznam</b>: <code>jméno  třída  typ  data</code>. Ukázka pro vymyšlenou doménu <code>firma.test</code> (vaše <code>vyuka.cz</code> bude mít stejnou stavbu):</p>
+<pre class="digout"><span class="m">1</span><span class="k">$TTL 86400</span>
+<span class="m">2</span><span class="k">@</span>       IN  SOA  ns.firma.test. <span class="m">3</span>hostmaster.firma.test. (
+                 2026102301  ; serial
+                 7200        ; refresh
+                 1800        ; retry
+                 1209600     ; expire
+                 3600 )      ; negative TTL
+@       IN  NS     ns.firma.test.
+@       IN  MX  10 mail.firma.test.
+@       IN  A      192.0.2.10
+<span class="m">4</span>ns      IN  A      192.0.2.53
+mail    IN  A      192.0.2.25
+www     IN  CNAME  firma.test.</pre>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>#</th><th>Jak číst</th></tr></thead>
+          <tbody>
+            <tr><td><b>1</b></td><td><code>$TTL</code> — jak dlouho (v sekundách) smí resolvery záznamy držet v cache</td></tr>
+            <tr><td><b>2</b></td><td><code>@</code> — zkratka pro jméno zóny (<code>firma.test.</code>)</td></tr>
+            <tr><td><b>3</b></td><td>e-mail správce — <b>zavináč se nahradí tečkou</b>: <code>hostmaster@firma.test</code> → <code>hostmaster.firma.test.</code></td></tr>
+            <tr><td><b>4</b></td><td>jméno <b>bez tečky</b> na konci se doplní o jméno zóny: <code>ns</code> → <code>ns.firma.test.</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p><b>Past č. 1 — koncová tečka.</b> Zapomenutá tečka v <code>NS ns1.vyuka.cz</code> vytvoří jméno <code>ns1.vyuka.cz.vyuka.cz.</code> a <code>named-checkzone</code> zónu odmítne.</p>
+        <p style="margin-bottom:0;"><b>Past č. 2 — sériové číslo.</b> Sekundární server stáhne zónu, jen když je serial na masteru <b>vyšší</b>. Po každé změně ho zvyšte (formát <code>RRRRMMDDnn</code>).</p>
+      </div>
+
+      <p class="lede" style="margin:.4rem 0 .6rem;"><b>Záznam SOA</b> je v každé zóně právě jeden. Říká, kdo za zónu odpovídá, a jeho časovače řídí sekundární servery:</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Pole SOA</th><th>Význam</th></tr></thead>
+          <tbody>
+            <tr><td><b>primární server</b></td><td>hlavní jmenný server zóny</td></tr>
+            <tr><td><b>e-mail správce</b></td><td><code>admin@vyuka.cz</code> se píše jako <code>admin.vyuka.cz.</code></td></tr>
+            <tr><td><b>Serial</b></td><td>verze zóny — podle ní slave pozná změnu</td></tr>
+            <tr><td><b>Refresh</b></td><td>jak často se slave sám zeptá mastera na změnu (obvykle 20 min – 2 h)</td></tr>
+            <tr><td><b>Retry</b></td><td>za jak dlouho to slave zkusí znovu, když master neodpověděl</td></tr>
+            <tr><td><b>Expire</b></td><td>jak dlouho slave poskytuje zónu, když se s masterem nespojí (obvykle 2–4 týdny)</td></tr>
+            <tr><td><b>Negative TTL</b></td><td>jak dlouho si resolvery pamatují, že jméno neexistuje</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <p class="lede" style="margin:.4rem 0 .6rem;">Nejčastější typy záznamů:</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Typ</th><th>Obsah</th><th>Příklad</th></tr></thead>
+          <tbody>
+            <tr><td><b>SOA</b></td><td>začátek autority, správce, časovače</td><td>viz výše</td></tr>
+            <tr><td><b>NS</b></td><td>jmenný server zóny</td><td><code>@ IN NS ns.firma.test.</code></td></tr>
+            <tr><td><b>A</b> / <b>AAAA</b></td><td>IPv4 / IPv6 adresa jména</td><td><code>mail IN A 192.0.2.25</code></td></tr>
+            <tr><td><b>CNAME</b></td><td>alias — jiné jméno pro existující jméno; nesmí mít žádný jiný záznam</td><td><code>www IN CNAME firma.test.</code></td></tr>
+            <tr><td><b>MX</b></td><td>poštovní server s prioritou (nižší číslo = přednost)</td><td><code>@ IN MX 10 mail.firma.test.</code></td></tr>
+            <tr><td><b>PTR</b></td><td>reverzní záznam: adresa → jméno</td><td><code>10 IN PTR firma.test.</code></td></tr>
+            <tr><td><b>TXT</b></td><td>libovolný text</td><td><code>@ IN TXT "v=spf1 mx -all"</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p style="margin-bottom:0;"><b>Pravidlo:</b> záznamy <b>MX a NS nesmí ukazovat na alias</b> (CNAME), jen na jméno s vlastním A záznamem. Proto v zadání MX míří na <code>server</code> a <code>klient</code>, ne na <code>smtp1</code>.</p>
+      </div>
+
+      <!-- ===================== E — PŘENOS ZÓNY ===================== -->
+      <h3>E · Master a slave — jak se zóna přenáší</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Dva servery zajistí, že jména fungují, i když jeden vypadne. Data se ale <b>upravují jen na masteru</b>; slave si je stahuje <b>přenosem zóny</b>. Animace ukazuje, co se stane po změně zóny na Serveru:</p>
+      <figure class="svg-figure video-figure" id="video-fig">
+<svg id="xfer-video" viewBox="0 0 900 560" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgxt svgxd" font-family="JetBrains Mono, Consolas, monospace">
+<title id="svgxt">Animace: přenos zóny vyuka.cz z primárního serveru (Server) na sekundární (Klient)</title>
+<desc id="svgxd">Správce na Serveru upraví zónový soubor a zvýší sériové číslo, zkontroluje ho a načte příkazem rndc reload. Server pošle Klientovi zprávu NOTIFY. Klient se zeptá na záznam SOA, porovná sériové číslo se svým a protože je vyšší, požádá po TCP o přenos celé zóny (AXFR). Server ověří, že adresa Klienta je v allow-transfer, a zónu odešle. Klient ji uloží do /var/cache/bind ve formátu raw a odpovídá autoritativně. Bez zprávy NOTIFY se Klient zeptá sám po uplynutí času Refresh, při neúspěchu to zkouší po Retry a po uplynutí Expire přestane zónu poskytovat.</desc>
+<defs>
+<marker id="xa-47657D" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#47657D"/></marker>
+<marker id="xa-71801A" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#71801A"/></marker>
+<marker id="xa-3F7455" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="#3F7455"/></marker>
+</defs>
+<text x="450" y="20" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">Změna zóny na primárním serveru a její přenos na sekundární — NOTIFY, SOA, AXFR</text>
+<rect x="20" y="40" width="300" height="330" rx="16" fill="#FFFFFF" stroke="#47657D" stroke-width="2"/>
+<text x="170" y="66" text-anchor="middle" font-size="14" font-weight="700" fill="#1E2E38">Server</text>
+<text x="170" y="84" text-anchor="middle" font-size="10" fill="#54666F">ns1.vyuka.cz · 192.168.1.1</text>
+<rect x="40" y="96" width="260" height="26" rx="13" fill="#2E4657"/>
+<text x="170" y="113" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">named · zone vyuka.cz · type primary</text>
+<rect x="40" y="136" width="260" height="70" rx="10" fill="#EAF0F3" stroke="#47657D" stroke-width="1.4"/>
+<text x="170" y="157" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">/etc/bind/db.vyuka.cz</text>
+<text x="170" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2E38" opacity="1">SOA serial 2026102301<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.0533;0.0547;1"/></text>
+<text x="170" y="178" text-anchor="middle" font-size="11" font-weight="700" fill="#3F7455" opacity="0">SOA serial 2026102302<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.0533;0.0547;1"/></text>
+<text x="170" y="197" text-anchor="middle" font-size="9.5" fill="#54666F">text · píše ho správce</text>
+<rect x="40" y="220" width="260" height="50" rx="10" fill="#FFFFFF" stroke="#47657D" stroke-width="1.4"/>
+<text x="170" y="241" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">allow-transfer { 192.168.1.2; }</text>
+<text x="170" y="259" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="1">bez něj: přenos zakázán<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.6017;0.6030;1"/></text>
+<text x="170" y="259" text-anchor="middle" font-size="9.5" font-weight="700" fill="#3F7455" opacity="0">✓ 192.168.1.2 smí zónu stáhnout<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6017;0.6030;0.7983;0.7997;1"/></text>
+<text x="170" y="259" text-anchor="middle" font-size="9.5" fill="#54666F" opacity="0">bez něj: přenos zakázán<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.7983;0.7997;1"/></text>
+<rect x="40" y="284" width="260" height="72" rx="10" fill="#2E4657"/>
+<text x="54" y="302" font-size="9" font-weight="700" fill="#9FD1C7">konzole správce</text>
+<text x="54" y="322" font-size="9.5" fill="#EAF3F7" opacity="0">$ sudo nano /etc/bind/db.vyuka.cz<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.0017;0.0030;0.0983;0.0997;1"/></text>
+<text x="54" y="341" font-size="9.5" fill="#EAF3F7" opacity="0">  serial  …01  →  …02<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.0017;0.0030;0.0983;0.0997;1"/></text>
+<text x="54" y="322" font-size="9.5" fill="#EAF3F7" opacity="0">$ sudo named-checkzone … → OK<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1017;0.1030;0.1983;0.1997;1"/></text>
+<text x="54" y="341" font-size="9.5" fill="#EAF3F7" opacity="0">$ sudo rndc reload<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1017;0.1030;0.1983;0.1997;1"/></text>
+<rect x="580" y="40" width="300" height="330" rx="16" fill="#FFFFFF" stroke="#47657D" stroke-width="2"/>
+<text x="730" y="66" text-anchor="middle" font-size="14" font-weight="700" fill="#1E2E38">Klient</text>
+<text x="730" y="84" text-anchor="middle" font-size="10" fill="#54666F">ns2.vyuka.cz · 192.168.1.2</text>
+<rect x="600" y="96" width="260" height="26" rx="13" fill="#71801A"/>
+<text x="730" y="113" text-anchor="middle" font-size="10.5" font-weight="700" fill="#FFFFFF">named · zone vyuka.cz · type secondary</text>
+<rect x="600" y="136" width="260" height="50" rx="10" fill="#FFFFFF" stroke="#71801A" stroke-width="1.4"/>
+<text x="730" y="157" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">primaries { 192.168.1.1; }</text>
+<text x="730" y="175" text-anchor="middle" font-size="9.5" fill="#54666F">odkud zónu stahovat</text>
+<rect x="600" y="200" width="260" height="70" rx="10" fill="#FAFBE6" stroke="#71801A" stroke-width="1.4"/>
+<text x="730" y="221" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">/var/cache/bind/db.vyuka.cz</text>
+<text x="730" y="242" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2E38" opacity="1">SOA serial 2026102301<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="1;1;0;0" keyTimes="0;0.8400;0.8413;1"/></text>
+<text x="730" y="242" text-anchor="middle" font-size="11" font-weight="700" fill="#3F7455" opacity="0">SOA serial 2026102302<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1" keyTimes="0;0.8400;0.8413;1"/></text>
+<text x="730" y="261" text-anchor="middle" font-size="9.5" fill="#54666F">formát raw (binární) · píše named</text>
+<rect x="600" y="284" width="260" height="72" rx="10" fill="#FFFFFF" stroke="#71801A" stroke-width="1.4" stroke-dasharray="5 4"/>
+<text x="614" y="302" font-size="9" font-weight="700" fill="#71801A">rozhodnutí sekundárního serveru</text>
+<text x="614" y="322" font-size="9.5" fill="#1E2E38" opacity="0">Server:  2026102302<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.5017;0.5030;0.5983;0.5997;1"/></text>
+<text x="614" y="341" font-size="9.5" font-weight="700" fill="#3F7455" opacity="0">já:      2026102301 → stáhnu<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.5017;0.5030;0.5983;0.5997;1"/></text>
+<text x="614" y="322" font-size="9.5" fill="#1E2E38" opacity="0">zóna uložena a načtena<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.8017;0.8030;0.8983;0.8997;1"/></text>
+<text x="614" y="341" font-size="9.5" font-weight="700" fill="#3F7455" opacity="0">odpovídám autoritativně (aa)<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.8017;0.8030;0.8983;0.8997;1"/></text>
+<text x="614" y="322" font-size="9.5" fill="#1E2E38" opacity="0">bez NOTIFY: po Refresh se ptám<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.9017;0.9030;0.9983;0.9997;1"/></text>
+<text x="614" y="341" font-size="9.5" fill="#B5453B" opacity="0">Server mlčí → Retry … Expire<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.9017;0.9030;0.9983;0.9997;1"/></text>
+<path d="M326 150 L574 150" stroke="#47657D" stroke-width="2" fill="none" marker-end="url(#xa-47657D)"/>
+<text x="450" y="141" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">3 · NOTIFY vyuka.cz · UDP 53</text>
+<path d="M574 196 L326 196" stroke="#71801A" stroke-width="2" fill="none" marker-end="url(#xa-71801A)"/>
+<text x="450" y="187" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">4 · dotaz: vyuka.cz SOA ?</text>
+<path d="M326 238 L574 238" stroke="#47657D" stroke-width="2" fill="none" stroke-dasharray="6 5" marker-end="url(#xa-47657D)"/>
+<text x="450" y="229" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">5 · odpověď: SOA … 2026102302</text>
+<path d="M574 290 L326 290" stroke="#71801A" stroke-width="3.4" fill="none" marker-end="url(#xa-71801A)"/>
+<text x="450" y="281" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">7 · AXFR vyuka.cz · TCP 53</text>
+<path d="M326 336 L574 336" stroke="#3F7455" stroke-width="3.4" fill="none" stroke-dasharray="6 5" marker-end="url(#xa-3F7455)"/>
+<text x="450" y="327" text-anchor="middle" font-size="10" font-weight="700" fill="#1E2E38">8 · celá zóna · 18 záznamů</text>
+<circle r="6" fill="#47657D" opacity="0"><animateMotion dur="30.0s" repeatCount="indefinite" path="M326 150 L574 150" keyPoints="0;0;1;1" keyTimes="0;0.2117;0.2817;1" calcMode="linear"/><animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.2110;0.2123;0.2817;0.2830;1"/></circle>
+<circle r="6" fill="#71801A" opacity="0"><animateMotion dur="30.0s" repeatCount="indefinite" path="M574 196 L326 196" keyPoints="0;0;1;1" keyTimes="0;0.3117;0.3817;1" calcMode="linear"/><animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.3110;0.3123;0.3817;0.3830;1"/></circle>
+<circle r="6" fill="#47657D" opacity="0"><animateMotion dur="30.0s" repeatCount="indefinite" path="M326 238 L574 238" keyPoints="0;0;1;1" keyTimes="0;0.4117;0.4817;1" calcMode="linear"/><animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.4110;0.4123;0.4817;0.4830;1"/></circle>
+<circle r="7" fill="#71801A" opacity="0"><animateMotion dur="30.0s" repeatCount="indefinite" path="M574 290 L326 290" keyPoints="0;0;1;1" keyTimes="0;0.6117;0.6817;1" calcMode="linear"/><animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6110;0.6123;0.6817;0.6830;1"/></circle>
+<circle r="7" fill="#3F7455" opacity="0"><animateMotion dur="30.0s" repeatCount="indefinite" path="M326 336 L574 336" keyPoints="0;0;1;1" keyTimes="0;0.7117;0.7817;1" calcMode="linear"/><animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7110;0.7123;0.7817;0.7830;1"/></circle>
+<text x="450" y="366" text-anchor="middle" font-size="9.5" fill="#54666F">číslo = krok animace</text>
+<text x="20" y="398" font-size="10.5" font-weight="700" fill="#1E2E38">Časovače ze SOA řídí sekundární server, když NOTIFY nepřijde:</text>
+<rect x="20" y="408" width="260" height="46" rx="12" fill="#FFFFFF" stroke="#71801A" stroke-width="1.4"/>
+<text x="150" y="427" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">Refresh 3600 s</text>
+<text x="150" y="444" text-anchor="middle" font-size="9.5" fill="#54666F">za jak dlouho se zeptat na SOA</text>
+<rect x="320" y="408" width="260" height="46" rx="12" fill="#FFFFFF" stroke="#71801A" stroke-width="1.4"/>
+<text x="450" y="427" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">Retry 900 s</text>
+<text x="450" y="444" text-anchor="middle" font-size="9.5" fill="#54666F">další pokus, když primary mlčí</text>
+<rect x="620" y="408" width="260" height="46" rx="12" fill="#FFFFFF" stroke="#71801A" stroke-width="1.4"/>
+<text x="750" y="427" text-anchor="middle" font-size="10.5" font-weight="700" fill="#1E2E38">Expire 1209600 s</text>
+<text x="750" y="444" text-anchor="middle" font-size="9.5" fill="#54666F">pak zónu přestane poskytovat</text>
+<path d="M282 431 L316 431" stroke="#C9D6DC" stroke-width="1.6"/>
+<path d="M582 431 L616 431" stroke="#C9D6DC" stroke-width="1.6"/>
+<path d="M20 478 L60 478" stroke="#47657D" stroke-width="2"/>
+<text x="68" y="482" font-size="9.5" fill="#1E2E38"><tspan font-weight="700">UDP</tspan> zpráva</text>
+<path d="M200 478 L240 478" stroke="#71801A" stroke-width="3.4"/>
+<text x="248" y="482" font-size="9.5" fill="#1E2E38"><tspan font-weight="700">TCP</tspan> (přenos zóny)</text>
+<path d="M420 478 L460 478" stroke="#54666F" stroke-width="2" stroke-dasharray="6 5"/>
+<text x="468" y="482" font-size="9.5" fill="#1E2E38"><tspan font-weight="700">odpověď</tspan> (čárkovaně)</text>
+<text x="880" y="482" text-anchor="end" font-size="9.5" fill="#54666F">port 53 · RFC 1996 · RFC 5936</text>
+<rect x="36" y="132" width="268" height="78" rx="13" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.0017;0.0030;0.0983;0.0997;1"/></rect>
+<rect x="36" y="280" width="268" height="80" rx="13" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1017;0.1030;0.1983;0.1997;1"/></rect>
+<rect x="596" y="92" width="268" height="34" rx="16" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.2017;0.2030;0.2983;0.2997;1"/></rect>
+<rect x="596" y="280" width="268" height="80" rx="13" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.5017;0.5030;0.5983;0.5997;1"/></rect>
+<rect x="36" y="216" width="268" height="58" rx="13" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6017;0.6030;0.6983;0.6997;1"/></rect>
+<rect x="596" y="196" width="268" height="78" rx="13" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.8017;0.8030;0.8983;0.8997;1"/></rect>
+<rect x="16" y="404" width="868" height="54" rx="15" fill="none" stroke="#DBF02A" stroke-width="3.2" opacity="0"><animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.9017;0.9030;0.9983;0.9997;1"/></rect>
+<rect x="20" y="500" width="860" height="44" rx="10" fill="#2E4657"/>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">1 · Správce upraví zónový soubor a ZVÝŠÍ sériové číslo (…01 → …02)<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.0007;0.0020;0.0993;0.1007;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">2 · named-checkzone ověří syntaxi, rndc reload načte novou verzi zóny<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.1007;0.1020;0.1993;0.2007;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">3 · Server pošle NOTIFY serverům z NS záznamů zóny (kromě sebe = SOA MNAME)<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.2007;0.2020;0.2993;0.3007;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">4 · Klient se zeptá Serveru na záznam SOA zóny vyuka.cz<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.3007;0.3020;0.3993;0.4007;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">5 · Server odpoví SOA se sériovým číslem 2026102302<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.4007;0.4020;0.4993;0.5007;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">6 · Klient porovná: 2026102302 > 2026102301 → jeho kopie je zastaralá<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.5007;0.5020;0.5993;0.6007;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">7 · Klient požádá po TCP o AXFR; Server ověří allow-transfer → povoleno<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.6007;0.6020;0.6993;0.7007;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">8 · Server pošle celou zónu (SOA na začátku i na konci přenosu)<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.7007;0.7020;0.7993;0.8007;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">9 · Klient uloží zónu do /var/cache/bind (raw) a odpovídá s příznakem aa<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.8007;0.8020;0.8993;0.9007;1"/></text>
+<text x="36" y="527" font-size="11" font-weight="600" fill="#EAF3F7" opacity="0" xml:space="preserve">10 · Když NOTIFY nedorazí, Klient se zeptá sám po Refresh, pak po Retry<animate attributeName="opacity" dur="30.0s" repeatCount="indefinite" values="0;0;1;1;0;0" keyTimes="0;0.9007;0.9020;0.9993;1.0000;1"/></text>
+</svg>
+        <div class="vp-controls">
+          <button type="button" class="vp-btn primary" id="vp-play" aria-pressed="false">⏸ Pauza</button>
+          <button type="button" class="vp-btn" id="vp-prev" aria-label="Předchozí krok">⏮</button>
+          <button type="button" class="vp-btn" id="vp-next" aria-label="Další krok">⏭</button>
+          <button type="button" class="vp-btn" id="vp-restart">↺ Od začátku</button>
+          <div class="vp-track" id="vp-track" title="Klikněte pro posun"><span id="vp-bar"></span></div>
+          <span class="vp-time" id="vp-time">0:00 / 0:30</span>
+        </div>
+        <div class="vp-steps" id="vp-steps"></div>
+        <div class="vp-caption" aria-live="polite"><div class="vc-title" id="vp-title"></div><div class="vc-text" id="vp-text"></div></div>
+        <figcaption>Obr. 2 — Přenos zóny <code>vyuka.cz</code> ze Serveru (primary) na Klienta (secondary), 10 kroků po 3 s. Plnou čarou dotaz, čárkovaně odpověď, silnou čarou spojení TCP. Krokovat můžete tlačítky nebo čísly pod obrázkem.</figcaption>
+      </figure>
+      <div class="callout">
+        <p style="margin-bottom:0;"><b>Shrnutí:</b> master po změně pošle <b>NOTIFY</b> → slave se zeptá na <b>SOA</b> a porovná serial → je-li vyšší, stáhne zónu (<b>AXFR</b>, TCP port 53). Master ji pošle jen adresám z <code>allow-transfer</code>. Kopie na slave serveru je <b>binární</b> — <code>cat</code> ji nepřečte, na text ji převede <code>named-compilezone</code>.</p>
+      </div>
+
+      <!-- ===================== F — NÁSTROJE SPRÁVCE ===================== -->
+      <h3>F · Nástroje správce</h3>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Příkaz</th><th>Co dělá</th></tr></thead>
+          <tbody>
+            <tr><td><b>named-checkconf</b></td><td>kontrola konfigurace; nic nevypíše = v pořádku</td></tr>
+            <tr><td><b>named-checkzone ZÓNA SOUBOR</b></td><td>kontrola zónového souboru; vypíše serial a <code>OK</code></td></tr>
+            <tr><td><b>rndc reload</b></td><td>načte konfiguraci a zóny bez restartu služby</td></tr>
+            <tr><td><b>rndc zonestatus ZÓNA</b></td><td>typ, soubor a serial zóny</td></tr>
+            <tr><td><b>journalctl -u named</b></td><td>log služby — načtení zón, přenosy, chyby</td></tr>
+            <tr><td><b>dig @SERVER JMÉNO TYP</b></td><td>dotaz přímo na zadaný server</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p style="margin-bottom:0;"><b>Postup při chybě:</b> 1) <code>named-checkconf</code> a <code>named-checkzone</code>; 2) <code>journalctl -u named -n 30</code>; 3) <code>dig @127.0.0.1 …</code> a status odpovědi: <b>SERVFAIL</b> — zóna se nenačetla, <b>REFUSED</b> — server dotaz nepovolil, <b>NXDOMAIN</b> — jméno v zóně není (překlep, chybějící tečka).</p>
+      </div>
+      <div id="resources"></div>
+
+      <h3>Rychlá kontrola porozumění</h3>
+      <div class="quiz-box">
+        <div class="quiz-progress" id="quiz-progress">0 / 0 správně</div>
+        <div id="quiz-body"></div>
+      </div>
+    </section>
+
+    <!-- ACT -->
+    <section id="reseni">
+      <span class="eyebrow">Act <span class="phase-en">· Jednání</span></span>
+      <h2>DNS server BIND v modelu master–slave – Zadání pro žáky</h2>
+      <p class="lede">90 minut: asi <b>25 min</b> teorie, <b>65 min</b> praxe — <b>A</b> Server: instalace a cache → <b>B</b> Server: zóna <code>vyuka.cz</code> → <b>C</b> lokální × veřejný DNS → <b>D</b> Klient: slave → <b>E</b> otázky pro protokol. <b>F</b> jsou rozšiřující úlohy.</p>
+      <div class="callout">
+        <p><b>Cíl cvičení</b><br>Student nakonfiguruje službu DNS pomocí systému BIND tak, aby správně fungovala doména vyuka.cz v modelu master–slave. Naučí se vytvořit zónový soubor, registrovat zónu, ověřit její funkčnost a provádět základní diagnostiku.</p>
+        <p style="margin:.7rem 0 0;"><b>Výchozí stav:</b> Server 192.168.1.1, Klient 192.168.1.2 (brána 192.168.1.1, internet přes Server).</p>
+        <p style="margin:.7rem 0 0;"><b>Pokyny:</b> pracujte ve dvojici (Server / Klient). Po každé úpravě spusťte <code>named-checkconf</code> nebo <code>named-checkzone</code>, teprve pak <code>rndc reload</code>. Svůj server oslovujte přes <code>dig @adresa</code>.</p>
+      </div>
+      <div id="act-phases"></div>
+      <div class="progress-row">
+        <div class="progress-track"><span id="act-bar"></span></div>
+        <div class="progress-label" id="act-label">0 / 0 kroků hotovo</div>
+      </div>
+      <div class="artifact-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.3c0-1 .8-1.8 1.8-1.8h4l1.8 2h9.9c1 0 1.8.8 1.8 1.8v8.7c0 1-.8 1.8-1.8 1.8H5.8c-1 0-1.8-.8-1.8-1.8Z"/></svg>
+        <div>
+          <div class="at">Artefakt do Master Challenge</div>
+          <div class="av" id="artifact-text"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HODNOCENÍ -->
+    <section id="hodnoceni">
+      <span class="eyebrow">Evaluate <span class="phase-en">· Hodnocení</span></span>
+      <h2>Hodnocení a sebehodnocení</h2>
+      <p class="lede">Hodnoticí rámec platí pro celý předmět Serverové služby (4 kritéria); u dnešní kapitoly se promítá takto.</p>
+
+      <div class="rubric-grid">
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Teoretické znalosti</h4><span class="weight-badge">25 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — ví, že BIND je DNS server, ale nerozliší konfigurační soubor od zónového.</li>
+            <li><b>Rozvíjející se</b> — popíše účel named.conf.options a named.conf.local a vyjmenuje typy záznamů, plete si význam časovačů SOA.</li>
+            <li><b>Očekávaná úroveň</b> — vysvětlí typy zón primary/secondary/forward, všechna pole SOA, pravidla pro CNAME, MX a NS a průběh přenosu zóny (NOTIFY, SOA, AXFR).</li>
+            <li><b>Nad rámec</b> — vysvětlí výchozí zákaz přenosu zóny, binární formát kopie zóny, negativní cache a rozdíl AXFR × IXFR.</li>
+          </ul>
+        </div>
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Praktická realizace</h4><span class="weight-badge">40 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — nainstaluje BIND a ověří cache, zónu nenačte.</li>
+            <li><b>Rozvíjející se</b> — zóna vyuka.cz na Serveru odpovídá, ale chybí některé záznamy nebo nefunguje přenos na Klienta.</li>
+            <li><b>Očekávaná úroveň</b> — splní kroky 1–11: kompletní zóna s aa odpovědí, přenos na Klienta doložený logem a shodným serialem, dotazy na Klienta fungují.</li>
+            <li><b>Nad rámec</b> — splní rozšiřující úlohy (reverzní zóna, forwardery, skola.cz) a doloží přenos změny po zvýšení serialu.</li>
+          </ul>
+        </div>
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Aplikace v praxi</h4><span class="weight-badge">20 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — při chybě restartuje službu bez kontroly konfigurace.</li>
+            <li><b>Rozvíjející se</b> — použije named-checkconf a named-checkzone, log nečte.</li>
+            <li><b>Očekávaná úroveň</b> — podle statusu odpovědi (SERVFAIL, REFUSED, NXDOMAIN) a logu named najde příčinu chyby.</li>
+            <li><b>Nad rámec</b> — navrhne nastavení pro provoz školy (TTL před plánovanou změnou, umístění sekundárního serveru, omezení rekurze).</li>
+          </ul>
+        </div>
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Samostatnost a zapojení</h4><span class="weight-badge">15 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — potřebuje vést u každého kroku.</li>
+            <li><b>Rozvíjející se</b> — zónový soubor napíše sám, s přenosem zóny potřebuje pomoc.</li>
+            <li><b>Očekávaná úroveň</b> — pracuje samostatně, nejasnosti dohledá v <code>man named.conf</code>, <code>man rndc</code> a v dokumentaci BIND.</li>
+            <li><b>Nad rámec</b> — pomůže jinému týmu najít chybu v zóně nebo v přenosu.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Sebehodnocení před odevzdáním</h3>
+      <p class="lede" style="margin-bottom:.8rem;">Než úkol odevzdáte, zaškrtněte, co už bezpečně umíte:</p>
+      <ul class="checklist" id="eval-checklist">
+        <li><input type="checkbox" id="ev-1"><label for="ev-1">Vím, k čemu slouží named.conf, named.conf.options, named.conf.local a named.conf.root-hints a kam patří zónové soubory primary a secondary.</label></li>
+        <li><input type="checkbox" id="ev-2"><label for="ev-2">Umím nainstalovat BIND, ovládat službu named a ověřit, že funguje jako cache.</label></li>
+        <li><input type="checkbox" id="ev-3"><label for="ev-3">Umím napsat zónový soubor se záznamy SOA, NS, A, MX a CNAME a vím, kde musí být koncová tečka.</label></li>
+        <li><input type="checkbox" id="ev-4"><label for="ev-4">Umím vysvětlit všechna pole SOA a vím, proč se musí při změně zvýšit serial.</label></li>
+        <li><input type="checkbox" id="ev-5"><label for="ev-5">Umím zaregistrovat zónu typu primary i secondary a povolit přenos zóny jen vybrané adrese.</label></li>
+        <li><input type="checkbox" id="ev-6"><label for="ev-6">Umím ověřit přenos zóny (log, serial, zonestatus, odpověď s aa ze sekundárního serveru).</label></li>
+        <li><input type="checkbox" id="ev-7"><label for="ev-7">Umím zkontrolovat konfiguraci (named-checkconf, named-checkzone) a podle statusu odpovědi a logu najít chybu.</label></li>
+        <li><input type="checkbox" id="ev-8"><label for="ev-8">Umím vysvětlit, proč lokální a veřejný DNS server odpovídají na vyuka.cz jinak.</label></li>
+      </ul>
+      <div class="progress-row">
+        <div class="progress-track"><span id="eval-bar"></span></div>
+        <div class="progress-label" id="eval-label">0 / 8 zvládnuto</div>
+      </div>
+    </section>
+
+    <!-- REFLECT, DOCUMENT & SHARE -->
+    <section id="reflexe">
+      <span class="eyebrow">Reflect, Document &amp; Share <span class="phase-en">· průběžně</span></span>
+      <h2>Reflexe a sdílení</h2>
+      <p class="lede">Zapište si stručné odpovědi — jsou součástí vašeho portfolia a podkladem pro hodnocení.</p>
+      <div class="reflect-grid" id="reflect-grid"></div>
+      <div class="share-note">📎 Do sdílené složky týmu uložte: oba soubory named.conf.local (Server, Klient), zónový soubor db.vyuka.cz, výstupy named-checkconf a named-checkzone, dvojí dotaz do cache (Query time), dotazy na A, NS, MX, SOA a CNAME, porovnání lokální × veřejný DNS, log přenosu zóny z Klienta a rndc zonestatus na obou strojích.</div>
+    </section>
+
+    <!-- SOURCES -->
+    <section id="zdroje">
+      <span class="eyebrow">Ověřené zdroje</span>
+      <h2>Zdroje</h2>
+      <p class="lede">Pouze zdroje ověřené podle pravidel z metodiky CBL — dokumentace BIND 9.20 od ISC (Administrator Reference Manual), manuálové stránky a dokumentace balíku bind9 v Debianu 13, standardy IETF (RFC) a materiály školy. Všechny postupy byly vyzkoušené na BIND 9 se zónou vyuka.cz v modelu primary–secondary.</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Zdroj</th><th>Typ</th><th>Poznámka</th></tr></thead>
+          <tbody id="src-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="pagefoot">
+      <span>Edu-Linux · Kapitola 9 · předmět Serverové služby, 4. ročník · SPŠ EI Ostrava</span>
+      <span id="foot-num"></span>
+    </footer>
+  </div>
+</div>
+
+<script>
+(function(){
+
+/* ==========================================================================
+   OBSAH KAPITOLY 9 — DNS server BIND
+   ========================================================================== */
+
+  function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  function cmd(txt){
+    var out = txt.replace(/^\n/,"").replace(/\n$/,"").split("\n").map(function(l){
+      if(l === "#" || l.indexOf("# ") === 0) return '<span class="c">'+esc(l)+'</span>';
+      if(l === "|" || l.indexOf("| ") === 0) return '<span class="c">'+esc(l.slice(2))+'</span>';
+      return esc(l);
+    }).join("\n");
+    return '<pre class="cmdblock"><code>'+out+'</code></pre>';
+  }
+  function answers(list){
+    return '<div class="model-answers"><p class="ma-head">Vzorové odpovědi</p><dl>' +
+      list.map(function(a){ return '<dt>'+a[0]+'</dt><dd>'+a[1]+'</dd>'; }).join("") + '</dl></div>';
+  }
+
+  var TOPIC = {
+    num: "9",
+    title: "DNS server BIND",
+    hours: "2 h",
+    ctLabel: "Edu-Linux · Serverové služby · Master Challenge Škola X"
+  };
+
+  var ENGAGE = {
+    bigIdea: "DNS server BIND má dvě tváře: <b>autoritativní</b> — za svou zónu odpovídá podle zónového souboru, který napíše správce — a <b>rekurzivní s cache</b> — cizí jména dohledává za klienty a pamatuje si je po dobu TTL. Zónu upravujete jen na <b>primárním</b> serveru; <b>sekundární</b> server si ji podle sériového čísla v záznamu SOA přenáší sám. Díky tomu jména fungují, i když jeden server vypadne.",
+    eq: "Jak zařídit, aby si všechny počítače školy správně přeložily jména jako www.vyuka.cz nebo smtp2.vyuka.cz — a aby to fungovalo, i když jeden DNS server vypadne?",
+    challenge: "Škola X už nechce spravovat jména v <code>/etc/hosts</code> na každém počítači zvlášť. Na <b>Serveru</b> zprovozněte BIND jako cache a jako <b>primární</b> server zóny <code>vyuka.cz</code> — se správcem, dvěma jmennými servery, dvěma poštovními servery, adresami a aliasy. Na <b>Klientovi</b> zprovozněte druhý BIND jako <b>sekundární</b> server, který si zónu stáhne a odpovídá za ni také. Funkčnost doložte dotazy <code>dig</code>, logem přenosu zóny a porovnáním s veřejným DNS serverem."
+  };
+
+  var INVESTIGATE = {
+    guidingQuestions: [
+      "Proč je konfigurace BIND rozdělená do několika souborů a do kterého z nich patří registrace vlastní zóny?",
+      "Co všechno musí obsahovat zónový soubor, aby ho BIND načetl — a co způsobí jedna zapomenutá tečka na konci jména?",
+      "Jaké údaje nese záznam SOA a jak podle nich sekundární server pozná, že má zónu stáhnout znovu?",
+      "Proč nesmí záznam MX ani NS ukazovat na alias (CNAME) a proč jméno s CNAME nesmí mít žádný jiný záznam?",
+      "Proč odpoví váš Server na dotaz vyuka.cz jinak než veřejný DNS server 8.8.8.8 — a který z nich má pravdu?"
+    ],
+    resources: [
+      {
+        title: "BIND 9 Administrator Reference Manual 9.20 (ISC) — Configuration Reference",
+        tag: "official",
+        items: [
+          "Typy zón: <code>primary</code>, <code>secondary</code>, <code>forward</code>, <code>hint</code>; klauzule <code>primaries</code>, <code>allow-transfer</code>, <code>also-notify</code>, <code>forwarders</code>.",
+          "Výchozí hodnoty: <code>allow-transfer</code> = <b>none</b>, <code>allow-recursion</code> a <code>allow-query-cache</code> = <code>localnets; localhost;</code>, <code>allow-query</code> = všichni, <code>recursion yes</code>, <code>forward first</code>, <code>dnssec-validation auto</code>, <code>masterfile-format raw</code> u sekundárních zón, <code>minimal-responses no-auth-recursive</code>.",
+          "NOTIFY se posílá serverům z NS záznamů zóny kromě serveru v SOA MNAME a serverům z <code>also-notify</code>.",
+          "<a href='https://bind9.readthedocs.io/en/stable/reference.html' target='_blank' rel='noopener'>bind9.readthedocs.io/en/stable/reference.html</a>"
+        ]
+      },
+      {
+        title: "Balík bind9 v Debianu 13 — README.Debian",
+        tag: "official",
+        items: [
+          "Soubory v <code>/etc/bind</code>: <code>named.conf</code>, <code>named.conf.options</code>, <code>named.conf.local</code>, <code>named.conf.root-hints</code>, <code>rndc.key</code>.",
+          "Zóny, pro které je server primární, patří do <code>/etc/bind</code>; sekundární zóny do <code>/var/cache/bind</code>; dynamicky měněné do <code>/var/lib/bind</code>. Služba <code>named.service</code> s aliasem <code>bind9.service</code>.",
+          "<a href='https://tracker.debian.org/pkg/bind9' target='_blank' rel='noopener'>tracker.debian.org/pkg/bind9</a>"
+        ]
+      },
+      {
+        title: "named.conf(5), named(8), rndc(8), named-checkconf(1), named-checkzone(1), named-compilezone(1) — Debian 13",
+        tag: "official",
+        items: [
+          "Gramatika <code>named.conf</code> pro BIND 9.20; ovládání <code>rndc reload | status | zonestatus | retransfer | notify | dumpdb -cache | flush</code>; kontrola konfigurace a zón; převod zóny z formátu raw na text: <code>named-compilezone -f raw -F text -o - ZÓNA SOUBOR</code>.",
+          "<a href='https://manpages.debian.org/trixie/bind9/named.conf.5.en.html' target='_blank' rel='noopener'>…/named.conf.5</a> · <a href='https://manpages.debian.org/trixie/bind9-utils/rndc.8.en.html' target='_blank' rel='noopener'>…/rndc.8</a> · <a href='https://manpages.debian.org/trixie/bind9-utils/named-checkzone.1.en.html' target='_blank' rel='noopener'>…/named-checkzone.1</a> · <a href='https://manpages.debian.org/trixie/bind9-utils/named-checkconf.1.en.html' target='_blank' rel='noopener'>…/named-checkconf.1</a>"
+        ]
+      },
+      {
+        title: "RFC 1034 a RFC 1035 — zóny, formát zónového souboru, záznam SOA",
+        tag: "official",
+        items: [
+          "Tvar záznamu <code>jméno TTL třída typ data</code>, direktivy <code>$ORIGIN</code> a <code>$TTL</code>, znak <code>@</code>, relativní jména a koncová tečka, pole SOA (MNAME, RNAME, SERIAL, REFRESH, RETRY, EXPIRE, MINIMUM), typy A, NS, CNAME, SOA, PTR, MX, TXT.",
+          "<a href='https://www.rfc-editor.org/rfc/rfc1034' target='_blank' rel='noopener'>rfc1034</a> · <a href='https://www.rfc-editor.org/rfc/rfc1035' target='_blank' rel='noopener'>rfc1035</a>"
+        ]
+      },
+      {
+        title: "RFC 1912 a RFC 2181 — běžné chyby a pravidla pro CNAME, MX a NS",
+        tag: "official",
+        items: [
+          "RFC 1912: e-mail správce v SOA (<code>@</code> → <code>.</code>), serial ve tvaru <code>RRRRMMDDnn</code>, doporučené hodnoty Refresh (20 min – 2 h), Expire (2–4 týdny); CNAME nesmí koexistovat s jinými daty.",
+          "RFC 2181, odst. 10.3: cílem záznamů NS a MX nesmí být alias (CNAME), musí mít vlastní A/AAAA záznamy.",
+          "<a href='https://www.rfc-editor.org/rfc/rfc1912' target='_blank' rel='noopener'>rfc1912</a> · <a href='https://www.rfc-editor.org/rfc/rfc2181' target='_blank' rel='noopener'>rfc2181</a>"
+        ]
+      },
+      {
+        title: "RFC 1996, RFC 5936, RFC 1995 — NOTIFY, AXFR, IXFR",
+        tag: "official",
+        items: [
+          "NOTIFY: primární server oznámí změnu zóny, sekundární se zeptá na SOA a podle serialu rozhodne o přenosu. AXFR: přenos celé zóny po TCP, začíná i končí SOA. IXFR: přírůstkový přenos jen změn.",
+          "<a href='https://www.rfc-editor.org/rfc/rfc1996' target='_blank' rel='noopener'>rfc1996</a> · <a href='https://www.rfc-editor.org/rfc/rfc5936' target='_blank' rel='noopener'>rfc5936</a> · <a href='https://www.rfc-editor.org/rfc/rfc1995' target='_blank' rel='noopener'>rfc1995</a>"
+        ]
+      },
+      {
+        title: "RFC 2308 — negativní cache (význam pole MINIMUM v SOA)",
+        tag: "official",
+        items: [
+          "Poslední pole SOA určuje, jak dlouho resolvery pamatují zápornou odpověď (NXDOMAIN); doporučeno 1–3 hodiny.",
+          "<a href='https://www.rfc-editor.org/rfc/rfc2308' target='_blank' rel='noopener'>rfc-editor.org/rfc/rfc2308</a>"
+        ]
+      },
+      {
+        title: "ŠVP SPŠ EI Ostrava — 6.17 Operační systémy",
+        tag: "doc",
+        items: [
+          "Výstupy, které má žák po absolvování tematického celku prokázat.",
+          "K nahlédnutí u vyučujícího / ve sdílené složce předmětu."
+        ]
+      }
+    ]
+  };
+
+  var QUIZ = [
+    {
+      q: "Do kterého souboru v Debianu 13 zapíšete registraci vlastní zóny <code>zone \"vyuka.cz\" { … };</code>?",
+      opts: ["/etc/bind/named.conf.options", "/etc/bind/named.conf.local", "/etc/bind/named.conf.root-hints", "/var/cache/bind/named.conf"],
+      correct: 1,
+      explain: "Vlastní zóny patří do <code>named.conf.local</code>. <code>named.conf.options</code> je pro globální volby, <code>named.conf.root-hints</code> pro kořenovou zónu."
+    },
+    {
+      q: "Správce zóny je <code>admin@vyuka.cz</code>. Jak se zapíše do záznamu SOA?",
+      opts: ["admin@vyuka.cz", "\"admin@vyuka.cz\"", "admin.vyuka.cz.", "vyuka.cz.admin"],
+      correct: 2,
+      explain: "V poli RNAME se zavináč nahradí tečkou a jméno je úplné (s koncovou tečkou) — RFC 1912."
+    },
+    {
+      q: "V zónovém souboru <code>vyuka.cz</code> je řádek <code>@ IN NS ns1.vyuka.cz</code> (bez tečky na konci). Co z něj BIND udělá?",
+      opts: ["ns1.vyuka.cz.", "ns1.vyuka.cz.vyuka.cz.", "Chybu syntaxe kvůli chybějící tečce", "Řádek ignoruje"],
+      correct: 1,
+      explain: "Jméno bez koncové tečky je relativní — BIND k němu připojí origin (jméno zóny). <code>named-checkzone</code> pak zónu odmítne, protože <code>ns1.vyuka.cz.vyuka.cz</code> nemá žádný A záznam."
+    },
+    {
+      q: "Na Serveru jste změnili adresu v zóně a dali <code>rndc reload</code>. Klient (secondary) ale pořád vrací starou adresu. Nejpravděpodobnější příčina?",
+      opts: ["Klient nemá restartovaný počítač", "Nezvýšili jste sériové číslo v SOA — sekundární server nemá důvod zónu stahovat", "Chybí záznam MX", "NOTIFY funguje jen po IPv6"],
+      correct: 1,
+      explain: "Sekundární server přenáší zónu, jen když je serial na primárním serveru vyšší. BIND při reloadu varuje <i>zone serial unchanged</i>."
+    },
+    {
+      q: "Jaká je výchozí hodnota <code>allow-transfer</code> v BIND 9.20, když ji neuvedete?",
+      opts: ["any — zónu si stáhne kdokoli", "localnets — jen stroje z lokální sítě", "none — přenos zóny je zakázán", "Sekundární servery z NS záznamů"],
+      correct: 2,
+      explain: "Výchozí je <code>none</code>. Proto v zadání musíte přenos na Klienta 192.168.1.2 povolit výslovně."
+    },
+    {
+      q: "Proč na Klientovi (secondary) nemá být soubor zóny v <code>/etc/bind/</code>?",
+      opts: ["Do /etc/bind named smí jen číst (AppArmor, README.Debian) — kopii zóny zapisuje sám, proto patří do /var/cache/bind", "Protože /etc/bind je jen pro IPv6", "Je to jen doporučení, funguje to stejně", "Protože /etc/bind je určený jen pro klíče"],
+      correct: 0,
+      explain: "Kopii sekundární zóny zapisuje named. AppArmor profil mu dovoluje psát jen do <code>/var/cache/bind</code> a <code>/var/lib/bind</code>; zápis do <code>/etc/bind</code> skončí chybou <i>permission denied</i>."
+    },
+    {
+      q: "Smí být záznam <code>@ IN MX 10 smtp1.vyuka.cz.</code>, když je <code>smtp1</code> CNAME na <code>server</code>?",
+      opts: ["Ano, CNAME se automaticky rozbalí", "Ne — cílem MX (a NS) nesmí být alias, musí to být jméno s A/AAAA záznamem (RFC 2181)", "Ano, ale jen s prioritou 20", "Ne, protože MX musí mít prioritu 0"],
+      correct: 1,
+      explain: "RFC 2181, odst. 10.3. <code>named-checkzone</code> to hlásí jako <i>MX 'smtp1.vyuka.cz' is a CNAME (illegal)</i>. Proto MX v zadání ukazují na <code>server</code> a <code>klient</code>."
+    },
+    {
+      q: "Příkaz <code>cat /var/cache/bind/db.vyuka.cz</code> na Klientovi vypíše nečitelné znaky. Proč?",
+      opts: ["Přenos zóny selhal", "Zóna je zašifrovaná DNSSEC", "Sekundární zóny ukládá BIND ve formátu raw (binárně); na text je převede named-compilezone -f raw -F text", "Soubor patří uživateli bind"],
+      correct: 2,
+      explain: "Výchozí <code>masterfile-format</code> je pro sekundární zóny <code>raw</code> — rychleji se načítá. Je to v pořádku, nejde o chybu."
+    }
+  ];
+
+  // DŮLEŽITÉ — Linux příkazy, které ŘEŠÍ zadanou úlohu, jsou v poli "extra" (renderAct je skryje
+  // za "Zobrazit řešení"); vysvětlovací úkoly mají vzorové odpovědi přes answers().
+  // Položky checklistu = DOSLOVNÉ znění zadání vyučujícího (nepřeformulovávat).
+  var ACT = [
+    {
+      num: "A", en: "Instalace a cache · Server", title: "4. ČÁST A – POČÍTAČ SERVER: INSTALACE A CACHE",
+      body: "<p>⏱ 10 min. Pracujte na <b>Serveru</b>. Nainstalujte i <code>bind9-dnsutils</code> (dig). Služba se jmenuje <code>named</code>.</p>",
+      checklist: [
+        "<b>1.</b> Nainstaluj a spusť službu DNS.",
+        "<b>2.</b> Ověř, že DNS server funguje jako vyrovnávací paměť (cache)."
+      ],
+      extra: cmd(`
+# ===== 1 – instalace a spuštění (Server) =====
+sudo apt update
+sudo apt install bind9 bind9-dnsutils
+systemctl status named                    # bind9.service je jen alias
+| ● named.service - BIND Domain Name Server
+|      Active: active (running) since …
+ls /etc/bind
+| named.conf  named.conf.local  named.conf.options  named.conf.root-hints  rndc.key
+
+# ===== 2 – funguje jako cache? =====
+dig @127.0.0.1 www.seznam.cz | grep -E 'status|flags|IN\\s+A|Query time'
+| ;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: …
+| ;; flags: qr rd ra; QUERY: 1, ANSWER: 2, AUTHORITY: 0, ADDITIONAL: 1
+| www.seznam.cz.      300   IN  A   77.75.77.222
+| ;; Query time: 140 msec               # 1. dotaz: celá cesta od kořene
+dig @127.0.0.1 www.seznam.cz | grep -E 'IN\\s+A|Query time'
+| www.seznam.cz.      291   IN  A   77.75.77.222
+| ;; Query time: 0 msec                 # 2. dotaz: z cache, TTL se odpočítává
+sudo rndc dumpdb -cache                   # výpis cache do souboru
+sudo grep -i 'seznam' /var/cache/bind/named_dump.db | head
+`) + answers([
+        ["1 Kontrola instalace", "Služba <code>named</code> je <i>active (running)</i>. V <code>/etc/bind</code> jsou jen soubory <code>named.conf*</code> a <code>rndc.key</code>."],
+        ["2 Jak poznám, že jde o cache", "Při prvním dotazu je <i>Query time</i> desítky ms (server hledá od kořene), při druhém kolem 0 ms a TTL je nižší — odpověď přišla z cache. Odpověď nemá příznak <code>aa</code>, server za seznam.cz neodpovídá.<br>Dostanete-li SERVFAIL nebo timeout, školní síť asi blokuje dotazy na kořenové servery — pomůže <code>forwarders</code> (rozšiřující úloha 2)."],
+      ])
+    },
+    {
+      num: "B", en: "Zóna vyuka.cz · Server", title: "5. ČÁST B – POČÍTAČ SERVER: ZÓNA VYUKA.CZ",
+      body: "<p>⏱ 25 min. Zónu registrujete v <code>/etc/bind/named.conf.local</code>, zónový soubor vytvořte jako <code>/etc/bind/db.vyuka.cz</code>. V kroku 3 zónu jen zapište, službu načtěte až v kroku 5, kdy už zónový soubor existuje. Časovače SOA zvolte sami (viz teorie).</p>",
+      checklist: [
+        "<b>3.</b> Do souboru pro registraci zón přidej novou zónu vyuka.cz typu master. Použij vlastní soubor se zónou, který vytvoříš v systému. Povol přenos zóny na počítač Klient s adresou 192.168.1.2.",
+        "<b>4.</b> Vytvoř nový zónový soubor pro doménu vyuka.cz, který bude obsahovat tyto údaje:<ul style=\"margin:.35rem 0 0 1.1rem;\"><li>Správce zóny: admin@vyuka.cz</li><li>Name servery: ns1.vyuka.cz., ns2.vyuka.cz.</li><li>Poštovní servery (MX): hlavní: server.vyuka.cz. (priorita 10) · záložní: klient.vyuka.cz. (priorita 20)</li><li>IPv4 adresy: 192.168.1.1 → vyuka.cz., server.vyuka.cz., ns1.vyuka.cz. · 192.168.1.2 → klient.vyuka.cz., ns2.vyuka.cz.</li><li>Aliasové záznamy (CNAME): Na Serveru: ssh, smtp1, smb, sftp, ntp, www · Na Klientovi: smtp2</li></ul>",
+        "<b>5.</b> Zaregistruj zónu do konfigurace a ověř její správnou funkčnost."
+      ],
+      extra: cmd(`
+# ===== 3 – registrace zóny (Server) =====
+sudo nano /etc/bind/named.conf.local
+| zone "vyuka.cz" {
+|     type primary;                        // v zadání „master“
+|     file "/etc/bind/db.vyuka.cz";        // vlastní zónový soubor
+|     allow-transfer { 192.168.1.2; };     // přenos zóny jen na Klienta
+| };
+# službu zatím NEnačítat — zónový soubor ještě neexistuje
+
+# ===== 4 – zónový soubor =====
+sudo nano /etc/bind/db.vyuka.cz
+| ; zóna vyuka.cz — Server (primary)
+| $TTL 3600                                ; výchozí TTL záznamů: 1 hodina
+| @   IN  SOA ns1.vyuka.cz. admin.vyuka.cz. (
+|             2026102301  ; serial  (RRRRMMDDnn) — při každé změně zvýšit!
+|             3600        ; refresh (1 h)
+|             900         ; retry   (15 min)
+|             1209600     ; expire  (2 týdny)
+|             3600 )      ; negative TTL (1 h)
+|
+| ; jmenné servery
+| @       IN  NS      ns1.vyuka.cz.
+| @       IN  NS      ns2.vyuka.cz.
+|
+| ; poštovní servery (nižší číslo = vyšší priorita)
+| @       IN  MX  10  server.vyuka.cz.
+| @       IN  MX  20  klient.vyuka.cz.
+|
+| ; IPv4 adresy
+| @       IN  A       192.168.1.1
+| server  IN  A       192.168.1.1
+| ns1     IN  A       192.168.1.1
+| klient  IN  A       192.168.1.2
+| ns2     IN  A       192.168.1.2
+|
+| ; aliasy — Server
+| ssh     IN  CNAME   server.vyuka.cz.
+| smtp1   IN  CNAME   server.vyuka.cz.
+| smb     IN  CNAME   server.vyuka.cz.
+| sftp    IN  CNAME   server.vyuka.cz.
+| ntp     IN  CNAME   server.vyuka.cz.
+| www     IN  CNAME   server.vyuka.cz.
+| ; aliasy — Klient
+| smtp2   IN  CNAME   klient.vyuka.cz.
+
+# ===== 5 – kontrola, načtení, ověření =====
+sudo named-checkconf                      # nic nevypíše = konfigurace je v pořádku
+sudo named-checkzone vyuka.cz /etc/bind/db.vyuka.cz
+| zone vyuka.cz/IN: loaded serial 2026102301
+| OK
+sudo rndc reload                          # nebo: sudo systemctl reload named
+| server reload successful
+sudo rndc zonestatus vyuka.cz | head -4
+| name: vyuka.cz
+| type: primary
+| files: /etc/bind/db.vyuka.cz
+| serial: 2026102301
+sudo journalctl -u named -n 20 --no-pager | grep vyuka
+| … zone vyuka.cz/IN: loaded serial 2026102301
+| … zone vyuka.cz/IN: sending notifies (serial 2026102301)
+dig @127.0.0.1 vyuka.cz SOA +noall +comments +answer | grep -E 'status|flags|SOA'
+| ;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: …
+| ;; flags: qr aa rd ra; QUERY: 1, ANSWER: 1, AUTHORITY: 0, ADDITIONAL: 1
+| vyuka.cz.   3600  IN  SOA  ns1.vyuka.cz. admin.vyuka.cz. 2026102301 3600 900 1209600 3600
+dig @127.0.0.1 vyuka.cz NS +short
+| ns1.vyuka.cz.
+| ns2.vyuka.cz.
+dig @127.0.0.1 vyuka.cz MX +short
+| 10 server.vyuka.cz.
+| 20 klient.vyuka.cz.
+for h in vyuka.cz server.vyuka.cz ns1.vyuka.cz klient.vyuka.cz ns2.vyuka.cz; do echo -n "$h: "; dig @127.0.0.1 $h +short; done
+for h in ssh smtp1 smb sftp ntp www smtp2; do echo -n "$h: "; dig @127.0.0.1 $h.vyuka.cz +short | tr '\\n' ' '; echo; done
+| ssh: server.vyuka.cz. 192.168.1.1
+| …
+| smtp2: klient.vyuka.cz. 192.168.1.2
+dig @192.168.1.1 vyuka.cz +norec         # bez RD: navíc AUTHORITY (NS) a ADDITIONAL (adresy ns1, ns2)
+dig @127.0.0.1 vyuka.cz AXFR             # z localhostu přenos zóny projít NESMÍ
+| ; Transfer failed.
+`) + answers([
+        ["3 Klauzule zóny", "<code>type primary</code> (master) — Server má hlavní kopii zóny; <code>file</code> — odkud ji čte; <code>allow-transfer { 192.168.1.2; }</code> — zónu smí stáhnout jen Klient (bez této klauzule nikdo)."],
+        ["4 Hodnoty SOA", "Serial <code>2026102301</code> = datum + pořadí změny. Refresh 1 h, Retry 15 min, Expire 2 týdny, negative TTL 1 h — běžné doporučené hodnoty. MX míří na <code>server</code> a <code>klient</code>, protože cílem MX nesmí být alias (CNAME)."],
+        ["5 Ověření", "<code>named-checkzone</code> hlásí <code>OK</code>, v logu je <i>loaded serial</i>, odpovědi mají status NOERROR a příznak <b>aa</b> a každé jméno ze zadání vrací správnou adresu. Pokus o AXFR z localhostu skončí <i>Transfer failed.</i> — přenos je povolen jen Klientovi."],
+      ])
+    },
+    {
+      num: "C", en: "Lokální × veřejný DNS · Server", title: "6. ČÁST C – POČÍTAČ SERVER: LOKÁLNÍ A VEŘEJNÝ DNS",
+      body: "<p>⏱ 5 min. Lokální server = váš BIND (<code>@127.0.0.1</code>), veřejný = např. <code>@8.8.8.8</code>. Zapište, co jste dostali, a vysvětlete proč.</p>",
+      checklist: [
+        "<b>6.</b> Proveď dotaz na doménu vyuka.cz nejprve na lokální DNS server, poté na veřejný DNS server a vysvětli rozdíl."
+      ],
+      extra: cmd(`
+# ===== 6 – lokální × veřejný DNS (Server) =====
+dig @127.0.0.1 vyuka.cz +noall +comments +answer | grep -E 'status|flags|IN'
+| ;; ->>HEADER<<- opcode: QUERY, status: NOERROR, id: …
+| ;; flags: qr aa rd ra; …
+| vyuka.cz.        3600   IN  A   192.168.1.1
+dig @8.8.8.8 vyuka.cz +noall +comments +answer +authority | grep -E 'status|flags|IN'
+# → buď status: NXDOMAIN (doména v zóně cz. neexistuje — v AUTHORITY je SOA zóny cz.),
+#   nebo NOERROR se skutečnými veřejnými záznamy jejího majitele.
+#   V obou případech NE 192.168.1.1 a bez příznaku aa.
+dig @8.8.8.8 vyuka.cz NS +short          # kdo je za vyuka.cz autoritativní ve veřejném DNS?
+dig vyuka.cz +short                       # POZOR: bez @ = server z /etc/resolv.conf = veřejná odpověď
+`) + answers([
+        ["6 Proč se odpovědi liší", "Lokální BIND je pro <code>vyuka.cz</code> autoritativní a odpovídá z vlastního zónového souboru (<code>aa</code>, 192.168.1.1). Veřejný server o našem souboru neví — naše zóna není zapsaná v nadřazené zóně <code>cz.</code> (doménu nevlastníme). Dostanete NXDOMAIN, nebo data skutečného majitele domény. Naše jména platí jen pro ty, kdo se ptají našeho serveru."]
+      ])
+    },
+    {
+      num: "D", en: "Sekundární server · Klient", title: "7. ČÁST D – POČÍTAČ KLIENT: SEKUNDÁRNÍ (SLAVE) SERVER",
+      body: "<p>⏱ 20 min. Pracujte na <b>Klientovi</b>. Soubor sekundární zóny uložte do <code>/var/cache/bind</code>, ne do <code>/etc/bind</code>.</p>",
+      checklist: [
+        "<b>7.</b> Nainstaluj a spusť službu DNS.",
+        "<b>8.</b> Ověř, že DNS server funguje jako cache.",
+        "<b>9.</b> Zaregistruj zónu vyuka.cz jako slave, která bude přebírat data ze serveru s adresou 192.168.1.1.",
+        "<b>10.</b> Ověř, že zóna byla přenesena z hlavního serveru.",
+        "<b>11.</b> Otestuj funkčnost dotazů na doménu vyuka.cz směrem na klienta."
+      ],
+      extra: cmd(`
+# ===== 7 – instalace a spuštění (Klient) =====
+sudo apt install bind9                    # dig už Klient má z kapitoly 8
+systemctl status named
+| ● named.service - BIND Domain Name Server
+|      Active: active (running) since …
+
+# ===== 8 – cache =====
+dig @127.0.0.1 www.seznam.cz | grep 'Query time'
+| ;; Query time: 152 msec
+dig @127.0.0.1 www.seznam.cz | grep 'Query time'
+| ;; Query time: 0 msec
+
+# ===== 9 – sekundární zóna =====
+sudo nano /etc/bind/named.conf.local
+| zone "vyuka.cz" {
+|     type secondary;                       // v zadání „slave“
+|     file "/var/cache/bind/db.vyuka.cz";   // kopii zapisuje named — ne do /etc/bind!
+|     primaries { 192.168.1.1; };           // odkud zónu stahovat
+| };
+sudo named-checkconf
+sudo rndc reload
+
+# ===== 10 – byla zóna přenesena? =====
+sudo journalctl -u named -n 30 --no-pager | grep -i transfer
+| … zone vyuka.cz/IN: Transfer started.
+| … zone vyuka.cz/IN: transferred serial 2026102301
+| … transfer of 'vyuka.cz/IN' from 192.168.1.1#53: Transfer completed: 1 messages, 18 records, … (serial 2026102301)
+ls -l /var/cache/bind/db.vyuka.cz
+| -rw-r--r-- 1 bind bind … /var/cache/bind/db.vyuka.cz
+sudo rndc zonestatus vyuka.cz
+| name: vyuka.cz
+| type: secondary
+| files: /var/cache/bind/db.vyuka.cz
+| serial: 2026102301
+| …
+| next refresh: …
+| expires: …
+sudo named-compilezone -f raw -F text -o - vyuka.cz /var/cache/bind/db.vyuka.cz | head -6
+| zone vyuka.cz/IN: loaded serial 2026102301
+| vyuka.cz.     3600 IN SOA  ns1.vyuka.cz. admin.vyuka.cz. 2026102301 3600 900 1209600 3600
+| vyuka.cz.     3600 IN NS   ns1.vyuka.cz.
+| vyuka.cz.     3600 IN NS   ns2.vyuka.cz.
+| …
+dig @192.168.1.1 vyuka.cz SOA +short; dig @192.168.1.2 vyuka.cz SOA +short   # serial musí být stejný
+
+# ===== 11 – dotazy směrem na Klienta =====
+dig @192.168.1.2 vyuka.cz +noall +comments +answer | grep -E 'flags|IN'
+| ;; flags: qr aa rd ra; …                  # aa — i Klient odpovídá autoritativně
+| vyuka.cz.        3600   IN  A   192.168.1.1
+dig @192.168.1.2 vyuka.cz MX +short
+dig @192.168.1.2 smtp2.vyuka.cz +short
+| klient.vyuka.cz.
+| 192.168.1.2
+# a ze Serveru po síti:
+dig @192.168.1.2 www.vyuka.cz +short
+| server.vyuka.cz.
+| 192.168.1.1
+# zkouška změny: na Serveru upravte zónu, ZVYŠTE serial, named-checkzone, rndc reload
+# a na Klientovi sledujte příchod NOTIFY a nový přenos:
+sudo journalctl -u named -f
+`) + answers([
+        ["8 Cache na Klientovi", "Stejně jako na Serveru: první dotaz trvá déle, druhý kolem 0 ms."],
+        ["10 Důkazy přenosu", "V logu je <i>Transfer completed … (serial 2026102301)</i>, soubor v <code>/var/cache/bind</code> existuje, <code>rndc zonestatus</code> ukazuje <code>type: secondary</code> a serial je na obou serverech stejný."],
+        ["11 Dotazy na Klienta", "Klient odpovídá na všechna jména zóny s příznakem <b>aa</b> — slave je stejně autoritativní jako master. Když Server vypadne, Klient odpovídá dál až do vypršení Expire. Nepřenese-li se zóna, zkontrolujte <code>allow-transfer</code> na Serveru a cestu k souboru na Klientovi."]
+      ])
+    },
+    {
+      num: "E", en: "Protokol", title: "8. ČÁST E – Otázky pro protokol",
+      body: "<p>⏱ 5 min, dokončit doma. Odpovězte vlastními slovy do protokolu; vzorové odpovědi otevřete až potom.</p>",
+      checklist: [
+        "Jaký je rozdíl mezi typem zóny master, slave a forward?",
+        "Jaké typy záznamů se používají v zónovém souboru (uveď alespoň pět)?",
+        "Jaký je účel záznamu SOA?",
+        "Jak DNS server pozná, že má provést přenos zóny?",
+        "Co znamenají parametry Refresh, Retry, Expire v SOA záznamu?",
+        "Jaký je rozdíl mezi záznamy A, CNAME, MX a NS?",
+        "Proč se liší odpověď lokálního a veřejného DNS serveru?"
+      ],
+      extra: answers([
+        ["Master × slave × forward", "<b>Master</b> má hlavní kopii zóny, kterou upravuje správce. <b>Slave</b> má kopii stáhnutou z mastera a také odpovídá autoritativně. <b>Forward</b> zónu nemá — dotazy na ni jen přeposílá jinému serveru."],
+        ["Typy záznamů", "SOA, NS, A, AAAA, CNAME, MX, PTR, TXT."],
+        ["Účel SOA", "Označuje začátek zóny: kdo je primární server, e-mail správce, verze zóny (serial) a časovače pro slave servery."],
+        ["Kdy se zóna přenáší", "Slave se zeptá mastera na SOA, když dostane zprávu NOTIFY nebo uplyne Refresh. Je-li serial na masteru vyšší, stáhne zónu. Master ji pošle jen adresám z <code>allow-transfer</code>."],
+        ["Refresh, Retry, Expire", "<b>Refresh</b> — jak často se slave sám ptá na změnu. <b>Retry</b> — za jak dlouho to zkusí znovu, když master neodpoví. <b>Expire</b> — jak dlouho slave poskytuje zónu bez spojení s masterem."],
+        ["A × CNAME × MX × NS", "<b>A</b> — IPv4 adresa jména. <b>CNAME</b> — alias jiného jména. <b>MX</b> — poštovní server s prioritou. <b>NS</b> — jmenný server zóny. MX a NS nesmí ukazovat na CNAME."],
+        ["Lokální × veřejný DNS", "Lokální server odpovídá z vlastní zóny (aa, 192.168.1.1). Veřejný resolver hledá v internetu, kde naše zóna zapsaná není — vrátí NXDOMAIN nebo data skutečného majitele domény."]
+      ])
+    },
+    {
+      num: "F", en: "Bonus", title: "9. ČÁST F – Rozšiřující úlohy",
+      body: "<p>Pro rychlejší týmy a zájemce.</p>",
+      checklist: [
+        "Vytvoř reverzní zónu pro síť 192.168.1.0/24 a ověř funkčnost PTR záznamů.",
+        "Nastav DNS server tak, aby neznámé dotazy přeposílal na veřejný DNS server (např. 8.8.8.8).",
+        "Přidej druhou zónu skola.cz se stejnou strukturou jako vyuka.cz.",
+        "Vyzkoušej dotazy typu MX a CNAME a ověř správnost odpovědí.",
+        "Sniž hodnotu TTL v zóně a sleduj změny v chování cache"
+      ],
+      extra: cmd(`
+# ===== F1 – reverzní zóna 192.168.1.0/24 (Server) =====
+sudo nano /etc/bind/named.conf.local      # přidat:
+| zone "1.168.192.in-addr.arpa" {
+|     type primary;
+|     file "/etc/bind/db.192.168.1";
+|     allow-transfer { 192.168.1.2; };
+| };
+sudo nano /etc/bind/db.192.168.1
+| $TTL 3600
+| @   IN  SOA ns1.vyuka.cz. admin.vyuka.cz. ( 2026102301 3600 900 1209600 3600 )
+| @   IN  NS  ns1.vyuka.cz.
+| @   IN  NS  ns2.vyuka.cz.
+| 1   IN  PTR server.vyuka.cz.            ; 192.168.1.1
+| 2   IN  PTR klient.vyuka.cz.            ; 192.168.1.2
+sudo named-checkzone 1.168.192.in-addr.arpa /etc/bind/db.192.168.1
+sudo named-checkconf && sudo rndc reload
+dig @127.0.0.1 -x 192.168.1.2 +short
+| klient.vyuka.cz.
+# volitelně i na Klientovi jako secondary (primaries { 192.168.1.1; }, soubor v /var/cache/bind)
+
+# ===== F2 – přeposílání neznámých dotazů (forwarders) =====
+sudo nano /etc/bind/named.conf.options
+| options {
+|     directory "/var/cache/bind";
+|     forwarders { 8.8.8.8; };
+|     forward only;      // jen přes 8.8.8.8; „forward first“ = při neúspěchu zkusí sám od kořene
+| };
+sudo named-checkconf && sudo rndc reload && sudo rndc flush
+sudo apt install tcpdump
+sudo tcpdump -ni any udp port 53 and host 8.8.8.8      # ve druhém terminálu
+dig @127.0.0.1 www.debian.org +short                    # dotaz teď odchází na 8.8.8.8, ne na kořenové servery
+dig @127.0.0.1 www.vyuka.cz +short                      # vlastní zóna se NEpřeposílá — odpovídá BIND sám (aa)
+
+# ===== F3 – druhá zóna skola.cz =====
+sed 's/vyuka\\.cz/skola.cz/g' /etc/bind/db.vyuka.cz | sudo tee /etc/bind/db.skola.cz >/dev/null
+sudo nano /etc/bind/named.conf.local      # přidat (Server):
+| zone "skola.cz" {
+|     type primary;
+|     file "/etc/bind/db.skola.cz";
+|     allow-transfer { 192.168.1.2; };
+| };
+sudo named-checkzone skola.cz /etc/bind/db.skola.cz && sudo named-checkconf && sudo rndc reload
+# Klient: zone "skola.cz" { type secondary; file "/var/cache/bind/db.skola.cz"; primaries { 192.168.1.1; }; };
+dig @192.168.1.2 www.skola.cz +short
+| server.skola.cz.
+| 192.168.1.1
+
+# ===== F4 – dotazy MX a CNAME =====
+dig @192.168.1.2 vyuka.cz MX +noall +answer +additional
+| vyuka.cz.         3600  IN  MX  10 server.vyuka.cz.
+| vyuka.cz.         3600  IN  MX  20 klient.vyuka.cz.
+| server.vyuka.cz.  3600  IN  A   192.168.1.1          # ADDITIONAL: adresy poštovních serverů
+| klient.vyuka.cz.  3600  IN  A   192.168.1.2
+dig @192.168.1.2 www.vyuka.cz CNAME +short
+| server.vyuka.cz.
+dig @192.168.1.2 www.vyuka.cz +noall +answer           # dotaz na A přes alias: CNAME + A
+| www.vyuka.cz.     3600  IN  CNAME  server.vyuka.cz.
+| server.vyuka.cz.  3600  IN  A      192.168.1.1
+host -t MX vyuka.cz 192.168.1.2
+host smtp2.vyuka.cz 192.168.1.2
+
+# ===== F5 – nižší TTL a chování cache =====
+# Server: v db.vyuka.cz změnit  $TTL 3600  →  $TTL 60  a ZVÝŠIT serial
+sudo named-checkzone vyuka.cz /etc/bind/db.vyuka.cz && sudo rndc reload
+# autoritativní servery vrací vždy plné TTL ze zóny (primární hned, sekundární po přenosu zóny):
+dig @192.168.1.1 www.vyuka.cz +noall +answer
+| www.vyuka.cz.     60  IN  CNAME  server.vyuka.cz.
+| server.vyuka.cz.  60  IN  A      192.168.1.1
+dig @192.168.1.2 www.vyuka.cz +noall +answer
+# odpočítávání TTL uvidíte jen v cache rekurzivního resolveru — např. v cache BINDu
+# na Serveru u cizího jména (Klient s démonem networking vlastní DNS cache nemá):
+dig @192.168.1.1 www.seznam.cz +noall +answer
+dig @192.168.1.1 www.seznam.cz +noall +answer      # po několika sekundách: TTL nižší
+`) + answers([
+        ["F1 Reverzní zóna", "Jméno reverzní zóny = adresa sítě pozpátku + <code>.in-addr.arpa</code>: 192.168.1.0/24 → <code>1.168.192.in-addr.arpa</code>."],
+        ["F2 forward only × first", "<code>forward only</code> — ptá se jen forwarderu. <code>forward first</code> — při neúspěchu zkusí hledat sám. Vlastní zónu vyuka.cz server nepřeposílá."],
+        ["F5 Nižší TTL", "S <code>$TTL 60</code> si resolvery pamatují záznam jen minutu, takže se změny projeví rychleji. Autoritativní server vrací vždy plné TTL ze zóny; odpočítávání uvidíte jen v cache (BIND na Serveru u cizího jména)."]
+      ])
+    }
+  ];
+
+  var ARTIFACT_TEXT = "Protokol „DNS server BIND v modelu master–slave pro doménu vyuka.cz“ — obsah: named.conf.local ze Serveru i z Klienta, zónový soubor db.vyuka.cz se zdůvodněním hodnot SOA, výstupy named-checkconf a named-checkzone, dvojí dotaz do cache na obou strojích (Query time, TTL), dotazy na SOA, NS, MX, A a všechny CNAME s příznakem aa, porovnání dotazu na vyuka.cz u lokálního a veřejného DNS serveru, log přenosu zóny na Klientovi, rndc zonestatus na obou strojích a dotazy směrem na Klienta. K tomu odpovědi na otázky pro protokol (část E), případně řešení rozšiřujících úloh.";
+
+  var REFLECT = [
+    "Která chyba v zónovém souboru nebo v konfiguraci vás dnes zdržela nejvíc — a který nástroj vám ji pomohl najít?",
+    "Proč podle vás nestačí, aby škola měla jen jeden DNS server? Co by se stalo, kdyby dnes vypadl Server?",
+    "Jak byste spolužákovi vysvětlili, proč má zvýšení sériového čísla v SOA takový význam?",
+    "Které další služby školy (pošta, web, sdílení souborů) budou nově vytvořená jména využívat — a jaké záznamy by k nim bylo potřeba přidat?"
+  ];
+
+  var SOURCES = [
+    {title:"BIND 9 Administrator Reference Manual 9.20 — Configuration Reference (ISC)", url:"https://bind9.readthedocs.io/en/stable/reference.html", tag:"official", note:"Typy zón primary/secondary/forward, primaries, allow-transfer (výchozí none), allow-recursion, forward/forwarders, notify, masterfile-format raw, minimal-responses."},
+    {title:"Debian Package Tracker — bind9", url:"https://tracker.debian.org/pkg/bind9", tag:"official", note:"Verze BIND v Debianu 13 trixie (řada 9.20)."},
+    {title:"named.conf(5) — bind9, Debian 13", url:"https://manpages.debian.org/trixie/bind9/named.conf.5.en.html", tag:"official", note:"Gramatika konfigurace BIND 9.20 (zone type primary/secondary/forward/hint)."},
+    {title:"rndc(8) — bind9-utils, Debian 13", url:"https://manpages.debian.org/trixie/bind9-utils/rndc.8.en.html", tag:"official", note:"reload, status, zonestatus, retransfer, notify, dumpdb, flush."},
+    {title:"named-checkzone(1) — bind9-utils, Debian 13", url:"https://manpages.debian.org/trixie/bind9-utils/named-checkzone.1.en.html", tag:"official", note:"Kontrola zónového souboru; named-compilezone převod formátů raw/text."},
+    {title:"named-checkconf(1) — bind9-utils, Debian 13", url:"https://manpages.debian.org/trixie/bind9-utils/named-checkconf.1.en.html", tag:"official", note:"Kontrola syntaxe named.conf a vložených souborů."},
+    {title:"RFC 1034 — Domain Names: Concepts and Facilities", url:"https://www.rfc-editor.org/rfc/rfc1034", tag:"official", note:"Zóny, autorita, přenos zóny, sekundární servery, časovače SOA."},
+    {title:"RFC 1035 — Domain Names: Implementation and Specification", url:"https://www.rfc-editor.org/rfc/rfc1035", tag:"official", note:"Formát zónového souboru ($ORIGIN, $TTL, @), typy záznamů, pole SOA."},
+    {title:"RFC 1912 — Common DNS Operational and Configuration Errors", url:"https://www.rfc-editor.org/rfc/rfc1912", tag:"official", note:"E-mail v SOA, serial RRRRMMDDnn, doporučené Refresh/Retry/Expire, pravidla pro CNAME."},
+    {title:"RFC 2181 — Clarifications to the DNS Specification", url:"https://www.rfc-editor.org/rfc/rfc2181", tag:"official", note:"Odst. 10: CNAME bez jiných dat; cíl NS a MX nesmí být alias."},
+    {title:"RFC 2308 — Negative Caching of DNS Queries", url:"https://www.rfc-editor.org/rfc/rfc2308", tag:"official", note:"Význam posledního pole SOA (negative TTL), doporučení 1–3 h."},
+    {title:"RFC 1996 — DNS NOTIFY", url:"https://www.rfc-editor.org/rfc/rfc1996", tag:"official", note:"Upozornění sekundárních serverů na změnu zóny."},
+    {title:"RFC 5936 — DNS Zone Transfer Protocol (AXFR)", url:"https://www.rfc-editor.org/rfc/rfc5936", tag:"official", note:"Přenos celé zóny po TCP, SOA na začátku i konci."},
+    {title:"RFC 1995 — Incremental Zone Transfer (IXFR)", url:"https://www.rfc-editor.org/rfc/rfc1995", tag:"official", note:"Přírůstkový přenos změn zóny."},
+    {title:"RFC 2606 a RFC 5737 — vyhrazená jména a adresy pro dokumentaci", url:"https://www.rfc-editor.org/rfc/rfc2606", tag:"official", note:"Doména .test a síť 192.0.2.0/24 v ukázce firma.test (viz též rfc5737)."},
+    {title:"ŠVP SPŠ EI Ostrava, kap. 6.17", url:"#", tag:"doc", note:"Interní dokument školy — výstupy tematického celku."}
+  ];
+
+  /* Komentáře ke krokům animace (obr. 2) — synchronizované s časem SVG (10 kroků × 3 s) */
+  var VIDEO_STEPS = [
+    ["Krok 1 · Správce změní zónu", "Na Serveru upraví /etc/bind/db.vyuka.cz — a hlavně zvýší sériové číslo v SOA z 2026102301 na 2026102302. Bez toho by se změna na sekundární server nikdy nedostala."],
+    ["Krok 2 · Kontrola a načtení", "named-checkzone ověří syntaxi zóny, rndc reload ji načte bez restartu služby. V logu se objeví „loaded serial 2026102302“."],
+    ["Krok 3 · NOTIFY", "Server pošle zprávu NOTIFY (UDP 53) všem serverům z NS záznamů zóny kromě sebe (ten je v SOA jako MNAME) — tedy ns2.vyuka.cz = 192.168.1.2. NOTIFY jen upozorňuje, data nenese."],
+    ["Krok 4 · Dotaz na SOA", "Klient NOTIFY nevěří naslepo: zeptá se primárního serveru ze svého seznamu primaries na záznam SOA zóny vyuka.cz."],
+    ["Krok 5 · Odpověď SOA", "Server odpoví záznamem SOA s aktuálním sériovým číslem 2026102302."],
+    ["Krok 6 · Porovnání serialu", "Klient porovná číslo Serveru se svým: 2026102302 > 2026102301 — jeho kopie je zastaralá, zónu je potřeba stáhnout. Kdyby bylo číslo stejné, neudělá nic."],
+    ["Krok 7 · Žádost o přenos (AXFR)", "Klient naváže spojení TCP na port 53 a požádá o přenos zóny. Server zkontroluje allow-transfer: adresa 192.168.1.2 je povolená. Z jiné adresy by přenos odmítl (REFUSED); bez allow-transfer je zakázaný všem."],
+    ["Krok 8 · Přenos zóny", "Server pošle celou zónu — všech 18 záznamů vyuka.cz; přenos začíná a končí záznamem SOA. Má-li BIND historii změn, může poslat jen rozdíl (IXFR)."],
+    ["Krok 9 · Uložení na sekundárním serveru", "Klient zónu uloží do /var/cache/bind/db.vyuka.cz v binárním formátu raw a hned ji používá: na dotazy odpovídá s příznakem aa, stejně jako Server."],
+    ["Krok 10 · Pojistka: Refresh, Retry, Expire", "Když NOTIFY nedorazí, Klient se na SOA zeptá sám po uplynutí Refresh. Neodpoví-li Server, zkouší to po Retry. Pokud se se Serverem nespojí déle než Expire, zónu přestane poskytovat."]
+  ];
+
+/* ==========================================================================
+   VYKRESLENÍ
+   ========================================================================== */
+
+
+  document.getElementById("ct-label").textContent = TOPIC.ctLabel;
+  document.getElementById("h1-title").textContent = "Operační systém Linux — " + TOPIC.title;
+  document.title = TOPIC.num + " " + TOPIC.title + " · Operační systém Linux";
+  document.getElementById("foot-num").textContent = "Kapitola " + TOPIC.num;
+
+  var chipRow = document.getElementById("chip-row");
+  chipRow.innerHTML =
+    '<span class="chip"><span class="dot"></span>Kapitola ' + TOPIC.num + '</span>' +
+    '<span class="chip">' + TOPIC.hours + '</span>' +
+    '<span class="chip">Engage → Investigate → Act → Evaluate</span>';
+
+  // subnav (6 sekcí — vč. Hodnocení)
+  var SECTIONS = [
+    {id:"vyzva", num:"01", label:"Výzva"},
+    {id:"zkoumani", num:"02", label:"Zkoumání"},
+    {id:"reseni", num:"03", label:"Řešení"},
+    {id:"hodnoceni", num:"04", label:"Hodnocení"},
+    {id:"reflexe", num:"05", label:"Reflexe"},
+    {id:"zdroje", num:"06", label:"Zdroje"}
+  ];
+  var subnav = document.getElementById("subnav");
+  SECTIONS.forEach(function(s){
+    var a = document.createElement("a");
+    a.href = "#" + s.id;
+    a.dataset.target = s.id;
+    a.innerHTML = '<span class="num">'+s.num+'</span>'+s.label;
+    subnav.appendChild(a);
+  });
+
+  // engage card
+  var eCard = document.getElementById("engage-card");
+  eCard.innerHTML =
+    '<div class="row"><span class="label">Big Idea</span><span class="val">'+ENGAGE.bigIdea+'</span></div>' +
+    '<div class="row"><span class="label">Essential Question</span><span class="val"><b>'+ENGAGE.eq+'</b></span></div>' +
+    '<div class="row"><span class="label">Challenge</span><span class="val">'+ENGAGE.challenge+'</span></div>';
+
+  // guiding questions
+  var gqEl = document.getElementById("gq-list");
+  INVESTIGATE.guidingQuestions.forEach(function(q){
+    var li = document.createElement("li");
+    li.textContent = q;
+    gqEl.appendChild(li);
+  });
+
+  // resources
+  var resEl = document.getElementById("resources");
+  INVESTIGATE.resources.forEach(function(r){
+    var det = document.createElement("details");
+    det.className = "cheat";
+    var tagHtml = r.tag === "official"
+      ? '<span class="src-tag official">Oficiální</span>'
+      : '<span class="src-tag doc">Materiál školy</span>';
+    det.innerHTML =
+      '<summary>'+r.title+tagHtml+'</summary>' +
+      '<div class="cheat-body"><ul>' + r.items.map(function(i){return '<li>'+i+'</li>';}).join("") + '</ul></div>';
+    resEl.appendChild(det);
+  });
+
+  // quiz
+  var quizBody = document.getElementById("quiz-body");
+  var quizProgress = document.getElementById("quiz-progress");
+  var qCorrect = 0;
+  function updateQuizProgress(){
+    quizProgress.textContent = qCorrect + " / " + QUIZ.length + " správně";
+  }
+  QUIZ.forEach(function(item, qi){
+    var qDiv = document.createElement("div");
+    qDiv.className = "q";
+    var optsHtml = item.opts.map(function(o, oi){
+      return '<button type="button" class="opt" data-qi="'+qi+'" data-oi="'+oi+'">'+o+'</button>';
+    }).join("");
+    qDiv.innerHTML =
+      '<div class="q-text">'+(qi+1)+'. '+item.q+'</div>' +
+      '<div class="opts">'+optsHtml+'</div>' +
+      '<div class="explain" id="explain-'+qi+'">'+item.explain+'</div>';
+    quizBody.appendChild(qDiv);
+  });
+  updateQuizProgress();
+
+  quizBody.addEventListener("click", function(e){
+    var btn = e.target.closest(".opt");
+    if(!btn) return;
+    var qi = +btn.dataset.qi, oi = +btn.dataset.oi;
+    var qDiv = btn.closest(".q");
+    if(qDiv.dataset.answered) return;
+    qDiv.dataset.answered = "1";
+    var buttons = qDiv.querySelectorAll(".opt");
+    buttons.forEach(function(b){ b.disabled = true; });
+    if(oi === QUIZ[qi].correct){
+      btn.classList.add("correct");
+      qCorrect++;
+    } else {
+      btn.classList.add("wrong");
+      buttons[QUIZ[qi].correct].classList.add("correct");
+    }
+    qDiv.querySelector(".explain").classList.add("show");
+    updateQuizProgress();
+  });
+
+  function wrapSolution(html){
+    // Skryje blok s Linux příkazy za rozklikávací "Zobrazit řešení" — student má úkol
+    // nejdřív zkusit vyřešit sám, příkazy slouží jen ke kontrole/nápovědě.
+    if(!html) return "";
+    return '<details class="solution"><summary>Zobrazit řešení</summary><div class="solution-body">'+html+'</div></details>';
+  }
+
+  // ACT phases
+  var actEl = document.getElementById("act-phases");
+  ACT.forEach(function(phase){
+    var div = document.createElement("div");
+    div.className = "act-phase";
+    var itemsHtml = phase.checklist.map(function(c, ci){
+      var id = "chk-"+phase.num+"-"+ci;
+      return '<li><input type="checkbox" id="'+id+'"><label for="'+id+'">'+c+'</label></li>';
+    }).join("");
+    div.innerHTML =
+      '<div class="act-phase-head"><span class="ap-num">'+phase.num+'</span><h4>'+phase.title+'</h4><span class="ap-en">'+phase.en+'</span></div>' +
+      '<div class="act-phase-body">'+phase.body+'<ul class="checklist">'+itemsHtml+'</ul>'+wrapSolution(phase.extra)+'</div>';
+    actEl.appendChild(div);
+  });
+
+  var actBar = document.getElementById("act-bar");
+  var actLabel = document.getElementById("act-label");
+  function updateActProgress(){
+    var boxes = actEl.querySelectorAll('input[type=checkbox]');
+    var done = 0;
+    boxes.forEach(function(b){
+      var li = b.closest("li");
+      if(b.checked){ done++; li.classList.add("done"); } else { li.classList.remove("done"); }
+    });
+    var pct = boxes.length ? Math.round(done/boxes.length*100) : 0;
+    actBar.style.width = pct + "%";
+    actLabel.textContent = done + " / " + boxes.length + " kroků hotovo";
+  }
+  actEl.addEventListener("change", function(e){
+    if(e.target.type === "checkbox") updateActProgress();
+  });
+  updateActProgress();
+
+  document.getElementById("artifact-text").textContent = ARTIFACT_TEXT;
+
+  // hodnocení — sebehodnocení checklist
+  var evalEl = document.getElementById("eval-checklist");
+  var evalBar = document.getElementById("eval-bar");
+  var evalLabel = document.getElementById("eval-label");
+  function updateEvalProgress(){
+    var boxes = evalEl.querySelectorAll('input[type=checkbox]');
+    var done = 0;
+    boxes.forEach(function(b){
+      var li = b.closest("li");
+      if(b.checked){ done++; li.classList.add("done"); } else { li.classList.remove("done"); }
+    });
+    var pct = boxes.length ? Math.round(done/boxes.length*100) : 0;
+    evalBar.style.width = pct + "%";
+    evalLabel.textContent = done + " / " + boxes.length + " zvládnuto";
+  }
+  evalEl.addEventListener("change", function(e){
+    if(e.target.type === "checkbox") updateEvalProgress();
+  });
+  updateEvalProgress();
+
+  // reflect
+  var refEl = document.getElementById("reflect-grid");
+  REFLECT.forEach(function(q, i){
+    var div = document.createElement("div");
+    div.className = "reflect-q";
+    div.innerHTML = '<p class="rq-text">'+(i+1)+'. '+q+'</p><textarea placeholder="Vaše odpověď…"></textarea>';
+    refEl.appendChild(div);
+  });
+
+  // sources
+  var srcBody = document.getElementById("src-body");
+  SOURCES.forEach(function(s){
+    var tr = document.createElement("tr");
+    var tagHtml = s.tag === "official"
+      ? '<span class="src-tag official">Oficiální</span>'
+      : '<span class="src-tag doc">Materiál školy</span>';
+    tr.innerHTML =
+      '<td><a href="'+s.url+'" target="_blank" rel="noopener">'+s.title+'</a></td>' +
+      '<td>'+tagHtml+'</td>' +
+      '<td>'+s.note+'</td>';
+    srcBody.appendChild(tr);
+  });
+
+  // scrollspy
+  var navLinks = subnav.querySelectorAll("a");
+  var sectionEls = SECTIONS.map(function(s){ return document.getElementById(s.id); });
+  function setActive(id){
+    navLinks.forEach(function(a){ a.classList.toggle("active", a.dataset.target === id); });
+  }
+  if("IntersectionObserver" in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if(entry.isIntersecting){ setActive(entry.target.id); }
+      });
+    }, {rootMargin: "-45% 0px -50% 0px", threshold: 0});
+    sectionEls.forEach(function(el){ if(el) io.observe(el); });
+  }
+  setActive("vyzva");
+
+  // Tlačítka „Zastavit animaci“ — SMIL animace v SVG (pauseAnimations/unpauseAnimations).
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelectorAll(".svg-figure").forEach(function(fig){
+    var svg = fig.querySelector("svg"), btn = fig.querySelector(".anim-toggle");
+    if(!svg || !btn || !svg.pauseAnimations) { if(btn) btn.style.display = "none"; return; }
+    function set(paused){
+      if(paused){ svg.pauseAnimations(); btn.textContent = "▶ Spustit animaci"; }
+      else { svg.unpauseAnimations(); btn.textContent = "⏸ Zastavit animaci"; }
+      btn.setAttribute("aria-pressed", paused ? "true" : "false");
+    }
+    btn.addEventListener("click", function(){ set(!svg.animationsPaused()); });
+    if(reduce) set(true);
+  });
+
+
+  // „Video“ přehrávač animace přenosu zóny (obr. 2) — SMIL čas SVG + synchronizovaný komentář
+  (function(){
+    var svg = document.getElementById("xfer-video");
+    var fig = document.getElementById("video-fig");
+    if(!svg || !fig) return;
+    var STEP = 3, N = VIDEO_STEPS.length, TOTAL = N * STEP;
+    var btnPlay = document.getElementById("vp-play"), bar = document.getElementById("vp-bar");
+    var timeEl = document.getElementById("vp-time"), track = document.getElementById("vp-track");
+    var tEl = document.getElementById("vp-title"), xEl = document.getElementById("vp-text");
+    var stepsEl = document.getElementById("vp-steps");
+    var ok = !!(svg.pauseAnimations && svg.getCurrentTime && svg.setCurrentTime);
+    var chips = [];
+    for(var i=0;i<N;i++){
+      var b = document.createElement("button");
+      b.type = "button"; b.className = "vp-step"; b.textContent = (i+1);
+      b.setAttribute("aria-label", VIDEO_STEPS[i][0]);
+      (function(k){ b.addEventListener("click", function(){ seek(k*STEP + 0.6); }); })(i);
+      stepsEl.appendChild(b); chips.push(b);
+    }
+    function fmt(s){ s = Math.floor(s); return Math.floor(s/60)+":"+("0"+(s%60)).slice(-2); }
+    var last = -1;
+    function render(){
+      var t = ok ? (svg.getCurrentTime() % TOTAL) : 0;
+      var idx = Math.min(N-1, Math.floor(t / STEP));
+      bar.style.width = (t/TOTAL*100) + "%";
+      timeEl.textContent = fmt(t) + " / " + fmt(TOTAL);
+      if(idx !== last){
+        last = idx;
+        tEl.textContent = VIDEO_STEPS[idx][0];
+        xEl.textContent = VIDEO_STEPS[idx][1];
+        chips.forEach(function(c, j){ c.classList.toggle("active", j === idx); });
+      }
+      requestAnimationFrame(render);
+    }
+    function paused(){ return ok && svg.animationsPaused(); }
+    function setPaused(p){
+      if(!ok) return;
+      if(p){ svg.pauseAnimations(); btnPlay.textContent = "▶ Přehrát"; }
+      else { svg.unpauseAnimations(); btnPlay.textContent = "⏸ Pauza"; }
+      btnPlay.setAttribute("aria-pressed", p ? "true" : "false");
+    }
+    function seek(t){
+      if(!ok) return;
+      var base = svg.getCurrentTime() - (svg.getCurrentTime() % TOTAL);
+      svg.setCurrentTime(base + Math.max(0, Math.min(TOTAL - 0.05, t)));
+    }
+    function cur(){ return ok ? (svg.getCurrentTime() % TOTAL) : 0; }
+    btnPlay.addEventListener("click", function(){ setPaused(!paused()); });
+    document.getElementById("vp-restart").addEventListener("click", function(){ seek(0); setPaused(false); });
+    document.getElementById("vp-prev").addEventListener("click", function(){ var k = Math.floor(cur()/STEP); seek(Math.max(0,k-1)*STEP + 0.6); });
+    document.getElementById("vp-next").addEventListener("click", function(){ var k = Math.floor(cur()/STEP); seek(((k+1)%N)*STEP + 0.6); });
+    track.addEventListener("click", function(e){ var r = track.getBoundingClientRect(); seek((e.clientX - r.left)/r.width*TOTAL); });
+    if(!ok){ fig.querySelector(".vp-controls").style.display = "none"; }
+    var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    if(reduce) setPaused(true);
+    render();
+  })();
+
+})();
+</script>
+<script src="../assets/tuxik-agent.js" defer></script>
+</body>
+</html>
+

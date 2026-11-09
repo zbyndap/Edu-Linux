@@ -1,0 +1,1302 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>13 SCP a SFTP · Operační systém Linux</title>
+<meta name="description" content="SCP a SFTP v Debianu 13 (OpenSSH 10.0): rozdíl mezi FTP, FTPS, SFTP a SCP, vazba na SSH, příkazoví klienti scp a sftp, přenos souborů a adresářů, ověření přenosu kontrolním součtem a zabezpečení přenosu. Kapitola 13, 1 vyučovací hodina.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================================
+   KAPITOLA 13 — SCP a SFTP — Edu-Linux (SPŠ EI Ostrava)
+   Vychází ze sdílené šablony kapitoly/_sablona-kapitoly.html (Robot blue /
+   Electric green dle spsei_logo_manual_tisk.pdf) a strukturně z kapitoly 12 —
+   stejné HTML/CSS/vykreslovací JS (vč. SMIL animací s tlačítkem pozastavení
+   a bloku vzorových odpovědí .model-answers uvnitř „Zobrazit řešení“),
+   jen obsah (TOPIC/ENGAGE/INVESTIGATE/QUIZ/ACT/REFLECT/SOURCES) a doplňkový
+   statický obsah (tabulky + 2 SVG diagramy).
+   ========================================================================= */
+:root{
+  --bg:#FFFFFF;
+  --surface:#F2F6F8;
+  --surface-2:#E6EEF1;
+  --border:#D7E3E8;
+  --ink:#1E2E38;
+  --ink-soft:#54666F;
+  --ink-faint:#8698A1;
+
+  --robot:#47657D;
+  --robot-deep:#2E4657;
+  --robot-tint:#EAF0F3;
+  --electric:#DBF02A;
+  --electric-deep:#71801A;
+  --electric-tint:#FAFBE6;
+
+  --accent:var(--robot);
+  --accent-ink:var(--robot-deep);
+
+  --good:#3F7455;
+  --good-tint:#E7F1EA;
+  --bad:#B5453B;
+  --bad-tint:#F6E9E7;
+
+  --radius:16px;
+  --radius-lg:20px;
+  --shadow-sm:0 1px 2px rgba(30,46,56,.06), 0 3px 10px rgba(30,46,56,.05);
+  --shadow-md:0 6px 20px rgba(30,46,56,.09), 0 1px 3px rgba(30,46,56,.07);
+
+  --pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Ctext x='0' y='16' font-family='monospace' font-size='14' fill='%2347657D' fill-opacity='0.09'%3E01%3C/text%3E%3Ctext x='36' y='40' font-family='monospace' font-size='14' fill='%2347657D' fill-opacity='0.09'%3E10%3C/text%3E%3Ctext x='0' y='64' font-family='monospace' font-size='14' fill='%2347657D' fill-opacity='0.09'%3E01%3C/text%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"JetBrains Mono","Lilex","Fira Code",Consolas,"SF Mono",Menlo,monospace;
+  font-size:15.5px; line-height:1.68; -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4{font-weight:700; letter-spacing:-.01em; text-wrap:balance; margin:0;}
+p{margin:0 0 1em 0;}
+a{color:inherit;}
+code{font-family:inherit; background:var(--surface); border:1px solid var(--border); border-radius:5px; padding:.05rem .35rem; font-size:.92em; color:var(--robot-deep);}
+.wrap{max-width:940px; margin:0 auto; padding:0 clamp(1rem,4vw,2rem) 5rem;}
+
+/* ---------- header ---------- */
+header.top{
+  border-bottom:2px solid var(--robot); padding:1.6rem clamp(1rem,4vw,1.6rem) 1.5rem; margin:0;
+  background-color:var(--robot-tint); background-image:var(--pattern);
+}
+.top-row{display:flex; align-items:flex-start; gap:1rem; justify-content:space-between; flex-wrap:wrap;}
+.brand-lockup{display:flex; align-items:center; gap:.85rem;}
+.ei-badge{
+  flex:none; width:44px; height:44px; border-radius:12px; background:var(--electric);
+  display:flex; align-items:center; justify-content:center;
+  font-weight:700; font-size:1.3rem; color:var(--robot-deep); letter-spacing:-.03em;
+  box-shadow:var(--shadow-sm);
+}
+.brand-text .brand-name{font-size:.95rem; font-weight:700; color:var(--robot-deep);}
+.brand-text .brand-tag{font-size:.72rem; color:var(--ink-faint); letter-spacing:.02em;}
+.back-link{font-size:.83rem; color:var(--robot-deep); background:#fff; border:1px solid var(--border); border-radius:999px; padding:.4rem .85rem; box-shadow:var(--shadow-sm); text-decoration:none; white-space:nowrap;}
+.back-link:hover{border-color:var(--robot);}
+.chapter-id{margin-top:1.3rem; max-width:760px;}
+.chapter-id .ct{font-size:.75rem; letter-spacing:.09em; text-transform:uppercase; color:var(--robot);}
+.chapter-id h1{font-size:clamp(1.5rem,3.4vw,2.05rem); margin-top:.25rem; color:var(--ink);}
+.chip-row{display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.9rem;}
+.chip{font-size:.76rem; font-weight:600; color:var(--robot-deep); background:#fff; border:1px solid var(--border); box-shadow:var(--shadow-sm); border-radius:999px; padding:.32rem .75rem; white-space:nowrap; display:inline-flex; align-items:center; gap:.35rem;}
+.chip .dot{width:7px; height:7px; border-radius:50%; background:var(--electric); box-shadow:0 0 0 1px var(--electric-deep) inset;}
+
+/* ---------- sticky sub-nav ---------- */
+nav.subnav{
+  position:sticky; top:0; z-index:20; background:rgba(255,255,255,.92); backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--border); box-shadow:0 2px 10px rgba(30,46,56,.05);
+}
+.subnav-inner{max-width:940px; margin:0 auto; padding:.65rem clamp(1rem,4vw,2rem); display:flex; gap:.45rem; overflow-x:auto; scrollbar-width:none;}
+.subnav-inner::-webkit-scrollbar{display:none;}
+.subnav-inner a{
+  flex:none; font-family:inherit; font-size:.83rem; font-weight:600; color:var(--ink-soft);
+  text-decoration:none; padding:.5rem .95rem; border-radius:999px; border:1px solid transparent;
+  display:flex; align-items:center; gap:.45rem; transition:background .15s ease,color .15s ease,border-color .15s ease;
+}
+.subnav-inner a .num{font-size:.72rem; opacity:.8; font-variant-numeric:tabular-nums;}
+.subnav-inner a:hover{background:var(--surface); border-color:var(--border);}
+.subnav-inner a.active{background:var(--robot); color:#fff; border-color:var(--robot); box-shadow:var(--shadow-sm);}
+
+/* ---------- sections ---------- */
+section{margin:3.2rem 0; scroll-margin-top:4.2rem;}
+.eyebrow{display:inline-flex; align-items:center; gap:.4rem; font-size:.72rem; letter-spacing:.1em; text-transform:uppercase; color:var(--robot); font-weight:700; margin-bottom:.5rem;}
+.eyebrow::before{content:""; width:8px; height:8px; border-radius:2px; background:var(--electric); box-shadow:0 0 0 1px var(--robot-deep) inset;}
+.eyebrow .phase-en{color:var(--ink-faint); font-weight:600; text-transform:none; letter-spacing:0; margin-left:.15rem;}
+section > h2{font-size:1.4rem; margin-bottom:.7rem;}
+section h3{font-size:1.05rem; margin:1.7rem 0 .8rem; color:var(--robot-deep);}
+section h4{font-size:.95rem; margin:1.3rem 0 .6rem; color:var(--robot-deep);}
+.lede{color:var(--ink-soft); margin-bottom:1.2rem; max-width:700px;}
+
+/* engage card */
+.engage-card{
+  background:linear-gradient(180deg,#fff,var(--robot-tint)); border:1px solid var(--border); border-left:5px solid var(--electric);
+  border-radius:0 var(--radius-lg) var(--radius-lg) 0; padding:1.5rem 1.6rem; box-shadow:var(--shadow-sm);
+}
+.engage-card .row{display:grid; grid-template-columns:auto 1fr; gap:.15rem 1rem; align-items:baseline; margin-bottom:.9rem;}
+.engage-card .row:last-child{margin-bottom:0;}
+.engage-card .label{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; font-weight:700; color:var(--robot); white-space:nowrap; padding-top:.15rem;}
+.engage-card .val{font-size:.95rem; color:var(--ink);}
+.engage-card .val b{color:var(--accent-ink);}
+.master-strip{
+  margin-top:1.1rem; display:flex; align-items:center; gap:.6rem; font-size:.82rem; color:var(--robot-deep);
+  background:var(--electric-tint); border:1px solid var(--electric); border-radius:var(--radius); padding:.6rem .9rem;
+}
+.master-strip svg{width:18px; height:18px; flex:none; color:var(--electric-deep);}
+
+/* poznámky / callout */
+.callout{margin:1rem 0 1.4rem; font-size:.87rem; color:var(--ink-soft); background:var(--surface); border-radius:var(--radius); padding:.9rem 1.05rem; border-left:3px solid var(--electric);}
+.callout b{color:var(--ink);}
+.callout ul{margin:.6rem 0 0 1.15rem; padding:0;}
+.callout li{margin-bottom:.3rem;}
+
+/* SVG diagramy — zenovský styl, karta s bílým pozadím */
+.svg-figure{margin:1rem 0 1.6rem; border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.2rem 1.3rem 1rem;}
+.svg-figure svg{width:100%; height:auto; display:block;}
+.svg-figure figcaption{margin-top:.8rem; font-size:.82rem; color:var(--ink-faint); text-align:center;}
+.flow-dot{ animation: flowMove 2.6s ease-in-out infinite; transform-origin:center; }
+.flow-dot.rev{ animation-direction:alternate-reverse; }
+@keyframes flowMove{
+  0%{ transform:translateY(0); opacity:.95; }
+  50%{ transform:translateY(-26px); opacity:.35; }
+  100%{ transform:translateY(0); opacity:.95; }
+}
+@keyframes flowMoveDown{
+  0%{ transform:translateY(0); opacity:.95; }
+  50%{ transform:translateY(26px); opacity:.35; }
+  100%{ transform:translateY(0); opacity:.95; }
+}
+.flow-dot.down{ animation-name: flowMoveDown; }
+@keyframes flowMoveRight{
+  0%{ transform:translateX(0); opacity:.25; }
+  15%{ opacity:1; }
+  85%{ opacity:1; }
+  100%{ transform:translateX(64px); opacity:.25; }
+}
+.flow-dot.right{ animation-name: flowMoveRight; animation-duration:2.2s; animation-timing-function:ease-in-out; }
+
+@keyframes flowLongRight{
+  0%{ transform:translateX(0); opacity:.2; }
+  10%{ opacity:1; }
+  90%{ opacity:1; }
+  100%{ transform:translateX(540px); opacity:.2; }
+}
+@keyframes flowLongLeft{
+  0%{ transform:translateX(0); opacity:.2; }
+  10%{ opacity:1; }
+  90%{ opacity:1; }
+  100%{ transform:translateX(-540px); opacity:.2; }
+}
+.flow-dot.longr{ animation-name: flowLongRight; animation-duration:3.4s; animation-timing-function:ease-in-out; }
+.flow-dot.longl{ animation-name: flowLongLeft; animation-duration:3.4s; animation-timing-function:ease-in-out; animation-delay:.9s; }
+
+/* štítky rodin adres (IPv4 / IPv6) */
+.fam{display:inline-block; font-size:.68rem; font-weight:700; letter-spacing:.03em; padding:.08rem .45rem; border-radius:999px; vertical-align:middle; white-space:nowrap;}
+.fam.v4{background:var(--robot-tint); color:var(--robot-deep); border:1px solid var(--robot);}
+.fam.v6{background:var(--electric-tint); color:var(--electric-deep); border:1px solid var(--electric-deep);}
+
+/* guiding questions */
+.gq-list{list-style:none; padding:0; margin:0 0 1.2rem;}
+.gq-list li{position:relative; padding-left:1.6rem; margin-bottom:.55rem; font-size:.93rem; color:var(--ink-soft);}
+.gq-list li::before{content:"?"; position:absolute; left:0; top:-.05rem; color:#fff; background:var(--robot); width:1.1rem; height:1.1rem; border-radius:5px; font-weight:700; font-size:.68rem; display:flex; align-items:center; justify-content:center;}
+
+/* resources / cheat sheet */
+details.cheat{margin:1rem 0 1.4rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); overflow:hidden;}
+details.cheat summary{padding:.75rem 1.05rem; cursor:pointer; font-size:.86rem; font-weight:700; color:var(--accent-ink); list-style:none;}
+details.cheat summary::-webkit-details-marker{display:none;}
+details.cheat summary::before{content:"▸ "; color:var(--electric-deep);}
+details.cheat[open] summary::before{content:"▾ ";}
+details.cheat .cheat-body{padding:0 1.15rem 1.05rem; font-size:.87rem; color:var(--ink-soft);}
+details.cheat ul{margin:.3rem 0 0; padding-left:1.1rem;}
+details.cheat li{margin-bottom:.4rem;}
+details.cheat li a{color:var(--accent-ink); font-weight:600;}
+.src-tag{display:inline-block; font-size:.68rem; font-weight:700; letter-spacing:.03em; text-transform:uppercase; padding:.12rem .45rem; border-radius:999px; margin-left:.4rem; vertical-align:middle;}
+.src-tag.official{background:var(--good-tint); color:var(--good);}
+.src-tag.doc{background:var(--surface-2); color:var(--ink-soft);}
+
+/* tabulky sdílený vzhled */
+.src-table{width:100%; border-collapse:collapse; font-size:.87rem;}
+.src-table th{text-align:left; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint); font-weight:700; padding:.5rem .6rem; border-bottom:2px solid var(--border);}
+.src-table td{padding:.65rem .6rem; border-bottom:1px solid var(--border); vertical-align:top; color:var(--ink-soft);}
+.src-table td a{color:var(--accent-ink); font-weight:600; word-break:break-word;}
+.src-table tr:last-child td{border-bottom:none;}
+.src-table td b{color:var(--ink);}
+
+/* quiz */
+.quiz-box{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.3rem 1.4rem;}
+.quiz-progress{font-size:.8rem; color:var(--ink-faint); margin-bottom:.9rem; font-variant-numeric:tabular-nums;}
+.q{border-top:1px solid var(--border); padding:1.1rem 0;}
+.q:first-of-type{border-top:none; padding-top:0;}
+.q-text{font-weight:700; margin-bottom:.7rem; font-size:.95rem;}
+.opts{display:grid; gap:.5rem;}
+.opt{
+  text-align:left; border:1px solid var(--border); background:#fff; border-radius:var(--radius);
+  padding:.62rem .9rem; font-size:.89rem; cursor:pointer; color:var(--ink); font-family:inherit;
+  transition:border-color .12s ease, background .12s ease;
+}
+.opt:hover{border-color:var(--robot); background:var(--surface);}
+.opt[disabled]{cursor:default;}
+.opt.correct{background:var(--good-tint); border-color:var(--good); color:var(--good);}
+.opt.wrong{background:var(--bad-tint); border-color:var(--bad); color:var(--bad);}
+.explain{margin-top:.6rem; font-size:.85rem; color:var(--ink-soft); background:var(--surface); border-radius:var(--radius); padding:.65rem .85rem; display:none; border-left:3px solid var(--electric);}
+.explain.show{display:block;}
+
+/* ACT: sub-phases */
+.act-phase{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); margin-bottom:1.1rem; overflow:hidden;}
+.act-phase-head{display:flex; align-items:center; gap:.7rem; padding:1rem 1.3rem; background:var(--surface); border-bottom:1px solid var(--border);}
+.act-phase-head .ap-num{flex:none; width:28px; height:28px; border-radius:8px; background:var(--robot); color:#fff; font-weight:800; font-size:.82rem; display:flex; align-items:center; justify-content:center;}
+.act-phase-head h4{font-size:.95rem; margin:0; color:var(--ink);}
+.act-phase-head .ap-en{font-size:.72rem; color:var(--ink-faint); font-weight:600;}
+.act-phase-body{padding:1.1rem 1.3rem 1.3rem; font-size:.92rem; color:var(--ink-soft);}
+.act-phase-body p{margin-bottom:.8rem;}
+
+.checklist{list-style:none; padding:0; margin:.6rem 0 0;}
+.checklist li{display:flex; align-items:flex-start; gap:.65rem; padding:.5rem 0; border-top:1px solid var(--border);}
+.checklist li:first-child{border-top:none;}
+.checklist input[type=checkbox]{margin-top:.2rem; width:16px; height:16px; accent-color:var(--robot); flex:none; cursor:pointer;}
+.checklist label{font-size:.9rem; color:var(--ink); cursor:pointer;}
+.checklist li.done label{color:var(--ink-faint); text-decoration:line-through;}
+
+.progress-row{display:flex; align-items:center; gap:1rem; margin:1rem 0 0; flex-wrap:wrap;}
+.progress-track{flex:1 1 200px; height:10px; border-radius:99px; background:var(--surface-2); overflow:hidden; min-width:140px;}
+.progress-track > span{display:block; height:100%; background:linear-gradient(90deg,var(--robot),var(--electric)); border-radius:99px; transition:width .5s ease; width:0%;}
+.progress-label{font-size:.82rem; font-weight:700; color:var(--robot-deep); white-space:nowrap; font-variant-numeric:tabular-nums;}
+
+.artifact-box{
+  margin-top:1.3rem; display:flex; align-items:flex-start; gap:.7rem; padding:1rem 1.2rem;
+  border:1px dashed var(--robot); border-radius:var(--radius-lg); background:var(--robot-tint);
+}
+.artifact-box svg{width:22px; height:22px; flex:none; color:var(--robot); margin-top:.1rem;}
+.artifact-box .at{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; font-weight:700; color:var(--robot); margin-bottom:.2rem;}
+.artifact-box .av{font-size:.9rem; color:var(--ink);}
+
+/* příkazový blok (terminál) */
+pre.cmdblock{background:var(--robot-deep); color:#EAF3F7; border-radius:var(--radius); padding:.95rem 1.1rem; font-size:.82rem; line-height:1.65; overflow-x:auto; margin:.9rem 0 0;}
+pre.cmdblock code{font-family:inherit; background:none; border:none; padding:0; color:inherit; font-size:1em;}
+pre.cmdblock .c{color:#9FD1C7;}
+
+/* Řešení skryté za tlačítkem — studenti mají nejdřív hledat sami, příkazy jsou jen pro kontrolu */
+details.solution{margin-top:.9rem; border:1px solid var(--electric-deep); border-radius:var(--radius); background:var(--electric-tint); overflow:hidden;}
+details.solution summary{padding:.7rem 1.05rem; cursor:pointer; font-size:.84rem; font-weight:700; color:var(--electric-deep); list-style:none; user-select:none;}
+details.solution summary::-webkit-details-marker{display:none;}
+details.solution summary::before{content:"▸"; margin-right:.4em; display:inline-block;}
+details.solution[open] summary::before{content:"▾";}
+details.solution .solution-body{padding:.15rem 1.05rem 1.05rem;}
+details.solution .solution-body pre.cmdblock{margin-top:.6rem;}
+
+/* Hodnocení — rubrika */
+.rubric-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1.1rem; margin:1.2rem 0 1.6rem;}
+.rubric-card{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.1rem 1.3rem;}
+.rubric-card-head{display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.7rem; padding-bottom:.6rem; border-bottom:1px solid var(--border);}
+.rubric-card-head h4{font-size:.98rem; color:var(--robot-deep); margin:0;}
+.weight-badge{font-size:.72rem; font-weight:700; color:var(--robot-deep); background:var(--robot-tint); border:1px solid var(--border); border-radius:999px; padding:.2rem .6rem; white-space:nowrap;}
+.level-list{list-style:none; margin:0; padding:0; font-size:.86rem; color:var(--ink-soft);}
+.level-list li{padding:.45rem 0; border-top:1px solid var(--border);}
+.level-list li:first-child{border-top:none;}
+.level-list b{color:var(--ink);}
+
+/* reflect & share */
+.reflect-grid{display:grid; gap:1.3rem;}
+.reflect-q p.rq-text{font-size:.93rem; margin-bottom:.5rem; font-weight:700;}
+textarea{
+  width:100%; min-height:74px; border:1px solid var(--border); border-radius:var(--radius); padding:.7rem .9rem;
+  font-family:inherit; font-size:.87rem; color:var(--ink); resize:vertical; background:var(--surface);
+}
+textarea:focus{outline:2px solid var(--electric-deep); outline-offset:1px;}
+.share-note{margin-top:1.2rem; font-size:.83rem; color:var(--ink-soft); background:var(--surface); border-radius:var(--radius); padding:.8rem 1rem; border-left:3px solid var(--electric);}
+
+footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-top:1.2rem; font-size:.8rem; color:var(--ink-faint); display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem;}
+
+@media (max-width:600px){
+  .engage-card .row{grid-template-columns:1fr;}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none!important; transition:none!important;} html{scroll-behavior:auto;} }
+
+/* ---------- KAPITOLA 12 — doplňky ---------- */
+/* tlačítko pozastavení animace pod SVG diagramem */
+.anim-toggle{display:block; margin:.6rem auto 0; font-family:inherit; font-size:.76rem; font-weight:600; color:var(--robot-deep); background:#fff; border:1px solid var(--border); border-radius:999px; padding:.3rem .85rem; cursor:pointer;}
+.anim-toggle:hover{border-color:var(--robot); background:var(--surface);}
+
+/* datové tabulky v zadání ACT */
+.data-table{margin:.3rem 0 .4rem;}
+.data-table td{padding:.45rem .6rem;}
+
+
+/* vzorové odpovědi v rozbaleném řešení */
+.model-answers{margin-top:.9rem; background:#fff; border:1px solid var(--border); border-left:3px solid var(--robot); border-radius:var(--radius); padding:.8rem 1rem;}
+.model-answers .ma-head{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; font-weight:700; color:var(--robot); margin:0 0 .4rem;}
+.model-answers dl{margin:0;}
+.model-answers dt{font-weight:700; font-size:.86rem; color:var(--ink); margin-top:.55rem;}
+.model-answers dt:first-child{margin-top:0;}
+.model-answers dd{margin:.15rem 0 0; font-size:.86rem; color:var(--ink-soft);}
+.ap-num{min-width:2rem;}
+/* doporučení k základnímu zabezpečení */
+.sec-reco{margin:.4rem 0 1.4rem; background:#fff; border:1px solid var(--border); border-left:5px solid var(--robot); border-radius:0 var(--radius-lg) var(--radius-lg) 0; box-shadow:var(--shadow-sm); padding:1rem 1.3rem;}
+.sec-reco > ol{margin:0; padding-left:1.4rem;}
+.sec-reco > ol > li{margin:.7rem 0; font-size:.92rem;}
+.sec-reco > ol > li::marker{font-weight:700; color:var(--robot);}
+.sec-reco ol[type="a"]{margin:.4rem 0 0; padding-left:1.4rem;}
+.sec-reco ol[type="a"] li{margin:.35rem 0; font-size:.86rem; color:var(--ink-soft);}
+.sec-reco ol[type="a"] li b, .sec-reco ol[type="a"] li code{color:var(--ink);}
+.reco-why{margin:.25rem 0 0; font-size:.84rem; color:var(--ink-soft);}
+.lede code, .callout code, .src-table code, .model-answers code, .sec-reco code{overflow-wrap:anywhere;}
+</style>
+</head>
+<body>
+<!-- sdílené ikony pro SVG diagramy (klíč, zámek) -->
+<!-- sdílené ikony pro SVG diagramy (klíč, zámek) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="ico-key" viewBox="0 0 44 20"><circle cx="9" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M15.5 10 H41 M33 10 V16 M39 10 V15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="ico-lock" viewBox="0 0 24 28"><rect x="3" y="12" width="18" height="14" rx="3" fill="currentColor"/><path d="M7 12 V8 a5 5 0 0 1 10 0 V12" fill="none" stroke="currentColor" stroke-width="2.6"/></symbol>
+  </defs>
+</svg>
+<div class="wrap" style="padding-left:0;padding-right:0;">
+
+  <header class="top">
+    <div class="wrap" style="padding-bottom:0;">
+      <div class="top-row">
+        <div class="brand-lockup">
+          <div class="ei-badge">ei</div>
+          <div class="brand-text">
+            <div class="brand-name">&lt;spš ei Ostrava&gt;</div>
+            <div class="brand-tag">Střední průmyslová škola elektrotechniky a informatiky</div>
+          </div>
+        </div>
+        <a class="back-link" href="../index.html">← Rozcestník kapitol</a>
+      </div>
+      <div class="chapter-id">
+        <div class="ct" id="ct-label">Edu-Linux · Serverové služby</div>
+        <h1 id="h1-title">Operační systém Linux — SCP a SFTP</h1>
+        <div class="chip-row" id="chip-row"></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="subnav" aria-label="Části kapitoly">
+    <div class="subnav-inner" id="subnav"></div>
+  </nav>
+
+  <div class="wrap">
+
+    <!-- ENGAGE -->
+    <section id="vyzva">
+      <span class="eyebrow">Engage <span class="phase-en">· Zapojení</span></span>
+      <h2>Výzva</h2>
+      <div class="engage-card" id="engage-card"></div>
+      <div class="master-strip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4a3 3 0 0 0 3 5M17 6h3a3 3 0 0 1-3 5"/><path d="M12 14v3M9 21h6M10 17h4v2a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1Z"/></svg>
+        <span id="master-note">V kapitole 12 jste se naučili bezpečně se přihlásit na Server přes SSH a ověřit jeho otisk. Dnes na tom samém spojení přenesete soubory: příkazem <code>scp</code> a v interaktivní relaci <code>sftp</code>. Žádná nová služba nevznikne — stačí SSH, účet a klíč z minulé hodiny.</span>
+      </div>
+    </section>
+
+
+    <!-- INVESTIGATE -->
+    <section id="zkoumani">
+      <span class="eyebrow">Investigate <span class="phase-en">· Zkoumání</span></span>
+      <h2>Přenos souborů — FTP, FTPS, SFTP a SCP</h2>
+      <p class="lede">Server Školy X se spravuje přes SSH (kap. 12). Správce ale potřebuje také <b>dostat na server a ze serveru soubory</b> — konfigurace, zálohy, web. Existují čtyři protokoly, které se jmény tváří podobně a přitom jsou <b>čtyři různé věci</b>. Dnes poznáte, co který dělá, který z nich je bezpečný a proč <code>scp</code> a <code>sftp</code> nepotřebují žádnou novou službu — stačí SSH z minulé hodiny.</p>
+
+      <h3>Badatelské otázky</h3>
+      <ul class="gq-list" id="gq-list"></ul>
+
+      <!-- ===================== A — ČTYŘI PROTOKOLY ===================== -->
+      <h3>A · Čtyři protokoly vedle sebe</h3>
+      <p class="lede" style="margin-bottom:.9rem;"><b>FTP</b> je nejstarší (RFC 959): má dvě TCP spojení a vše posílá <b>čitelně</b>. <b>FTPS</b> je totéž FTP, jen obalené <b>TLS</b>. <b>SFTP</b> a <b>SCP</b> s FTP nesouvisejí — jsou to způsoby přenosu souborů <b>uvnitř SSH</b>.</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Protokol</th><th>Šifrování</th><th>Spojení a porty</th><th>Klient v Debianu</th><th>Server v Debianu</th><th>Specifikace</th></tr></thead>
+          <tbody>
+            <tr><td><b>FTP</b><br>File Transfer Protocol</td><td><b>žádné</b> — jméno, heslo i data jdou otevřeným textem</td><td><b>2 TCP spojení</b>: řídicí na portu <code>21</code> (příkazy, odpovědi) a datové (aktivní režim: server z portu <code>20</code>; pasivní <code>PASV</code>: klient na port, který server oznámí)</td><td><code>ftp</code>, <code>lftp</code></td><td><code>vsftpd</code></td><td>RFC 959</td></tr>
+            <tr><td><b>FTPS</b><br>FTP over TLS</td><td><b>TLS</b> — řídicí spojení se přepne příkazem <code>AUTH TLS</code>, data chrání <code>PROT P</code></td><td>jako FTP (2 spojení). Explicitní režim: port <code>21</code>. Implicitní režim (starší): porty <code>990</code> (řízení) a <code>989</code> (data)</td><td><code>lftp</code></td><td><code>vsftpd</code> s <code>ssl_enable=YES</code></td><td>RFC 4217 (nad RFC 2228)</td></tr>
+            <tr><td><b>SFTP</b><br>SSH File Transfer Protocol</td><td><b>SSH</b> (kap. 12)</td><td><b>1 TCP spojení</b>, port <code>22</code>; soubory jdou kanálem uvnitř SSH</td><td><code>sftp</code> (umí i <code>lftp</code>)</td><td><code>sshd</code> + <code>sftp-server</code></td><td>koncept IETF <code>draft-ietf-secsh-filexfer</code> (ne RFC)</td></tr>
+            <tr><td><b>SCP</b><br>Secure Copy</td><td><b>SSH</b></td><td><b>1 TCP spojení</b>, port <code>22</code></td><td><code>scp</code></td><td><code>sshd</code> (od 9.0 i <code>sftp-server</code>)</td><td>bez standardu; vznikl z <code>rcp</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p><b>Dvě nejčastější záměny:</b></p>
+        <ul>
+          <li><b>SFTP ≠ FTP přes SSH</b> a <b>SFTP ≠ FTPS</b>. SFTP je samostatný protokol, který s FTP sdílí jen jméno a dva příkazy <code>get</code>/<code>put</code>. FTPS je FTP s TLS.</li>
+          <li><b>SCP už dnes není „starý protokol“.</b> Příkaz <code>scp</code> zůstal, ale od OpenSSH 9.0 přenáší data <b>protokolem SFTP</b>. Původní protokol SCP/RCP je zastaralý a zapíná se jen přepínačem <code>scp -O</code>. Debian 13 obsahuje OpenSSH 10.0.</li>
+        </ul>
+      </div>
+
+      <!-- ===================== B — VAZBA NA SSH ===================== -->
+      <h3>B · Vazba na SSH — proč stačí port 22</h3>
+      <p class="lede" style="margin-bottom:.9rem;">SSH (RFC 4251) má tři vrstvy: <b>transportní</b> (šifrování, ověření serveru), <b>ověření uživatele</b> a <b>spojení</b>, které jedním šifrovaným tunelem vede <b>několik kanálů</b>. V kanálu běží buď shell, nebo jeden příkaz, nebo <b>subsystém</b>. Klient <code>sftp</code> požádá o subsystém <code>sftp</code> a <code>sshd</code> spustí program <code>sftp-server</code>. Na Debianu to zapíná řádek <code>Subsystem sftp /usr/lib/openssh/sftp-server</code> v <code>sshd_config</code>. FTP naproti tomu potřebuje <b>vlastní démon, vlastní porty a dvě spojení</b>.</p>
+      <figure class="svg-figure">
+<svg viewBox="0 0 900 424" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgsshft svgsshfd">
+<title id="svgsshft">Kudy jdou soubory: FTP versus SSH</title>
+<desc id="svgsshfd">Vlevo Klient s programy ssh, scp, sftp a ftp. Vpravo Server s démony sshd se sftp-server a vsftpd. Nahoře FTP: dvě samostatná spojení, řídicí na portu 21 a datové na portu 20 nebo na portu z PASV, bez šifrování. Dole SSH: jedno šifrované spojení na portu 22, v něm tři kanály: shell nebo příkaz, subsystém sftp a scp, které od OpenSSH 9.0 také používá subsystém sftp.</desc>
+<text x="450" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">FTP potřebuje dvě spojení bez šifrování — SSH nese vše jedním šifrovaným</text>
+<rect x="20" y="44" width="190" height="340" rx="16" fill="#FFFFFF" stroke="#47657D" stroke-width="2"/>
+<text x="115" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="#1E2E38">Klient</text>
+<text x="115" y="90" text-anchor="middle" font-size="10.5" fill="#54666F">192.168.1.2</text>
+<rect x="36" y="108" width="158" height="30" rx="8" fill="#FAFBE6" stroke="#B5453B" stroke-width="1.4"/>
+<text x="115" y="127" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2E38">ftp · lftp</text>
+<rect x="36" y="206" width="158" height="30" rx="8" fill="#EAF0F3" stroke="#47657D" stroke-width="1.4"/>
+<text x="115" y="225" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2E38">ssh</text>
+<rect x="36" y="246" width="158" height="30" rx="8" fill="#EAF0F3" stroke="#47657D" stroke-width="1.4"/>
+<text x="115" y="265" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2E38">sftp</text>
+<rect x="36" y="286" width="158" height="30" rx="8" fill="#EAF0F3" stroke="#47657D" stroke-width="1.4"/>
+<text x="115" y="305" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2E38">scp</text>
+<rect x="690" y="44" width="190" height="340" rx="16" fill="#FFFFFF" stroke="#47657D" stroke-width="2"/>
+<text x="785" y="72" text-anchor="middle" font-size="14" font-weight="700" fill="#1E2E38">Server</text>
+<text x="785" y="90" text-anchor="middle" font-size="10.5" fill="#54666F">192.168.1.1 · student</text>
+<rect x="706" y="108" width="158" height="30" rx="8" fill="#FAFBE6" stroke="#B5453B" stroke-width="1.4"/>
+<text x="785" y="127" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2E38">vsftpd</text>
+<rect x="706" y="206" width="158" height="30" rx="8" fill="#EAF0F3" stroke="#47657D" stroke-width="1.4"/>
+<text x="785" y="225" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2E38">sshd</text>
+<rect x="706" y="246" width="158" height="30" rx="8" fill="#EAF0F3" stroke="#47657D" stroke-width="1.4"/>
+<text x="785" y="265" text-anchor="middle" font-size="11" font-weight="700" fill="#1E2E38">sftp-server</text>
+<text x="785" y="302" text-anchor="middle" font-size="10" fill="#54666F">Subsystem sftp</text>
+<text x="785" y="316" text-anchor="middle" font-size="10" fill="#54666F">/usr/lib/openssh/sftp-server</text>
+<text x="450" y="60" text-anchor="middle" font-size="12" font-weight="700" fill="#B5453B">FTP — dvě spojení, bez šifrování</text>
+<path d="M214 94 L686 94" stroke="#B5453B" stroke-width="2.2" fill="none"/>
+<path d="M678 89 L686 94 L678 99" stroke="#B5453B" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="450" y="86" text-anchor="middle" font-size="10.5" fill="#1E2E38">① řídicí spojení · TCP 21 · USER, PASS, příkazy</text>
+<path d="M214 134 L686 134" stroke="#B5453B" stroke-width="2.2" stroke-dasharray="7 5" fill="none"/>
+<path d="M678 129 L686 134 L678 139" stroke="#B5453B" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="450" y="126" text-anchor="middle" font-size="10.5" fill="#1E2E38">② datové spojení · TCP 20 nebo port z PASV</text>
+<text x="450" y="160" text-anchor="middle" font-size="10" fill="#54666F">FTPS: stejná dvě spojení, ale s TLS</text>
+<rect x="214" y="180" width="472" height="190" rx="14" fill="#EAF0F3" stroke="#47657D" stroke-width="2.4"/>
+<use href="#ico-lock" x="226" y="188" width="16" height="19" style="color:#47657D"/>
+<text x="450" y="201" text-anchor="middle" font-size="12" font-weight="700" fill="#2E4657">SSH — jedno šifrované spojení · TCP 22</text>
+<path d="M232 252 L668 252" stroke="#47657D" stroke-width="2.2" fill="none"/>
+<path d="M660 247 L668 252 L660 257" stroke="#47657D" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="450" y="242" text-anchor="middle" font-size="10.5" fill="#1E2E38">kanál 1 · ssh: shell nebo příkaz (i starý scp -O)</text>
+<path d="M232 292 L668 292" stroke="#47657D" stroke-width="2.2" fill="none"/>
+<path d="M660 287 L668 292 L660 297" stroke="#47657D" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="450" y="282" text-anchor="middle" font-size="10.5" fill="#1E2E38">kanál 2 · sftp: subsystém „sftp“</text>
+<path d="M232 332 L668 332" stroke="#47657D" stroke-width="2.2" fill="none"/>
+<path d="M660 327 L668 332 L660 337" stroke="#47657D" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="450" y="322" text-anchor="middle" font-size="10.5" fill="#1E2E38">kanál 3 · scp: od OpenSSH 9.0 také subsystém „sftp“</text>
+<text x="450" y="358" text-anchor="middle" font-size="10" fill="#54666F">stejné ověření, stejný otisk serveru, stejné klíče jako v kapitole 12</text>
+<rect x="60" y="400" width="14" height="10" rx="3" fill="#B5453B"/>
+<text x="84" y="409" font-size="10.5" fill="#1E2E38"><tspan font-weight="700">FTP</tspan> — heslo i data čitelně (FTPS přidává TLS)</text>
+<rect x="470" y="400" width="14" height="10" rx="3" fill="#47657D"/>
+<text x="494" y="409" font-size="10.5" fill="#1E2E38"><tspan font-weight="700">SFTP, SCP</tspan> — vše uvnitř jednoho spojení SSH</text>
+<circle r="5" fill="#B5453B" opacity="0"><animateMotion dur="5s" repeatCount="indefinite" path="M218 94 L682 94"/><animate attributeName="opacity" dur="5s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+<circle r="5" fill="#B5453B" opacity="0"><animateMotion dur="5s" begin="1.2s" repeatCount="indefinite" path="M218 134 L682 134"/><animate attributeName="opacity" dur="5s" begin="1.2s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+<circle r="5" fill="#47657D" opacity="0"><animateMotion dur="5s" repeatCount="indefinite" path="M236 252 L664 252"/><animate attributeName="opacity" dur="5s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+<circle r="5" fill="#47657D" opacity="0"><animateMotion dur="5s" begin="0.8s" repeatCount="indefinite" path="M236 292 L664 292"/><animate attributeName="opacity" dur="5s" begin="0.8s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+<circle r="5" fill="#71801A" opacity="0"><animateMotion dur="5s" begin="1.6s" repeatCount="indefinite" path="M236 332 L664 332"/><animate attributeName="opacity" dur="5s" begin="1.6s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+</svg>
+        <figcaption>Obr. 1 — FTP otevírá dvě samostatná, nešifrovaná spojení. <code>ssh</code>, <code>sftp</code> i <code>scp</code> sdílejí jedno šifrované spojení SSH na portu 22; liší se jen tím, co v kanálu běží.</figcaption>
+        <button type="button" class="anim-toggle" aria-pressed="false">⏸ Zastavit animaci</button>
+      </figure>
+      <div class="callout">
+        <p><b>Co z toho plyne pro praxi:</b> pokud už funguje <code>ssh uživatel@server</code>, fungují i <code>scp</code> a <code>sftp</code> — stejný účet, stejné klíče, stejný otisk v <code>known_hosts</code>, stejný port. Na serveru neinstalujete nic navíc (balík <code>openssh-server</code> obsahuje i <code>sftp-server</code>). Pozor na <b>velké <code>-P</code></b>: <code>ssh -p 2222</code>, ale <code>scp -P 2222</code> a <code>sftp -P 2222</code>. U <code>scp</code> a <code>sftp</code> malé <code>-p</code> znamená „zachovat časy a práva“.</p>
+      </div>
+
+      <!-- ===================== C — SCP × SFTP ===================== -->
+      <h3>C · SCP × SFTP — v čem se liší dnes</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Od OpenSSH 9.0 oba příkazy mluví s <code>sftp-server</code> stejným protokolem, takže na drátě jsou stejně bezpečné. Rozdíl je v tom, <b>co s nimi umíte</b>: <code>scp</code> je jednorázové kopírování podobné <code>cp</code>, <code>sftp</code> je malý souborový správce na vzdáleném serveru.</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th></th><th><code>scp</code></th><th><code>sftp</code></th></tr></thead>
+          <tbody>
+            <tr><td><b>Způsob práce</b></td><td>jeden příkaz: <code>scp ZDROJ CÍL</code>, hotovo</td><td>interaktivní relace s promptem <code>sftp&gt;</code> nebo dávka <code>sftp -b soubor</code></td></tr>
+            <tr><td><b>Co umí</b></td><td>jen kopírovat (soubory, <code>-r</code> adresáře)</td><td>kopírovat <b>i spravovat</b>: <code>ls</code>, <code>cd</code>, <code>mkdir</code>, <code>rm</code>, <code>rmdir</code>, <code>rename</code>, <code>chmod</code>, <code>df</code></td></tr>
+            <tr><td><b>Obnovení přerušeného přenosu</b></td><td>ne</td><td>ano: <code>sftp -a</code>, <code>get -a</code>, <code>put -a</code></td></tr>
+            <tr><td><b>Zachování času a práv</b></td><td><code>scp -p</code></td><td><code>sftp -p</code>, <code>get -p</code>, <code>put -p</code></td></tr>
+            <tr><td><b>Adresáře</b></td><td><code>scp -r</code></td><td><code>sftp -r</code> při spuštění, <code>get -R</code> / <code>put -R</code> v relaci</td></tr>
+            <tr><td><b>Zástupné znaky na vzdálené straně</b></td><td>dávejte do uvozovek: <code>scp 'student@server:~/davka/*.txt' .</code> (starý protokol <code>-O</code> je rozbaluje shellem serveru)</td><td><code>get *.txt</code>, <code>put *.txt</code> — rozbalí je klient</td></tr>
+            <tr><td><b>Kdy ho použít</b></td><td>rychle poslat/stáhnout známý soubor nebo adresář, ve skriptu</td><td>když potřebuji nejdřív prozkoumat, co na serveru je, mazat, přejmenovat, nebo se spojení může přerušit</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ===================== D — KLIENTI ===================== -->
+      <h3>D · Příkazoví klienti, na kterých to dnes vyzkoušíte</h3>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Klient</th><th>Balík v Debianu</th><th>Protokol</th><th>Základní použití</th></tr></thead>
+          <tbody>
+            <tr><td><code>scp</code></td><td><code>openssh-client</code></td><td>SCP (přes SFTP)</td><td><code>scp [volby] zdroj cíl</code> — vzdálená strana má tvar <code>uživatel@server:cesta</code></td></tr>
+            <tr><td><code>sftp</code></td><td><code>openssh-client</code></td><td>SFTP</td><td><code>sftp uživatel@server</code> — pak příkazy na promptu <code>sftp&gt;</code></td></tr>
+            <tr><td><code>ssh</code></td><td><code>openssh-client</code></td><td>SSH</td><td>kontrola výsledku přímo na serveru bez otevřené relace: <code>ssh uživatel@server 'ls -l ~'</code></td></tr>
+            <tr><td><code>sha256sum</code>, <code>cmp</code>, <code>diff -r</code></td><td><code>coreutils</code>, <code>diffutils</code></td><td>—</td><td>ověření, že přenesený soubor nebo adresář je shodný s originálem</td></tr>
+            <tr><td><code>ftp</code>, <code>lftp</code></td><td><code>ftp</code>, <code>lftp</code></td><td>FTP; <code>lftp</code> i FTPS a SFTP</td><td>dnes nepoužijeme — jen srovnání. <code>lftp</code> umí FTP, FTPS, HTTP(S), SFTP a další</td></tr>
+            <tr><td><code>rsync -e ssh</code></td><td><code>rsync</code></td><td>rsync přes SSH</td><td>nad rámec hodiny: synchronizace adresářů, přenáší jen změny</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ===================== E — OVĚŘENÍ PŘENOSU ===================== -->
+      <h3>E · Jak poznám, že přenos dopadl dobře</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Zpráva „100 %“ říká jen, že se přenos dokončil. <b>Shodu obsahu</b> dokáže až kontrolní součet. Nejspolehlivější je <b>okružní test</b>: originál → server → <b>jiný adresář</b> na klientu → porovnání.</p>
+      <figure class="svg-figure">
+<svg viewBox="0 0 900 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgrtt svgrtd">
+<title id="svgrtt">Okružní test přenosu souboru</title>
+<desc id="svgrtd">Originál testfile_30MB.bin na klientu se příkazem scp nebo put pošle na server. Ze serveru se příkazem scp nebo get stáhne do jiného adresáře na klientu pod stejným jménem. Kontrolní součet originálu a kopie se musí shodovat. Stažení pod stejným jménem do stejného adresáře by originál přepsalo.</desc>
+<text x="450" y="22" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">Okružní test: tam, zpět do JINÉHO adresáře, porovnat</text>
+<rect x="20" y="44" width="200" height="124" rx="14" fill="#FFFFFF" stroke="#47657D" stroke-width="2"/>
+<text x="120" y="72" text-anchor="middle" font-size="13" font-weight="700" fill="#1E2E38">Klient · originál</text>
+<text x="120" y="98" text-anchor="middle" font-size="10.5" fill="#1E2E38">~/testfile_30MB.bin</text>
+<text x="120" y="122" text-anchor="middle" font-size="10" fill="#54666F">31 457 280 B</text>
+<rect x="350" y="44" width="200" height="124" rx="14" fill="#FFFFFF" stroke="#71801A" stroke-width="2"/>
+<text x="450" y="72" text-anchor="middle" font-size="13" font-weight="700" fill="#1E2E38">Server · student</text>
+<text x="450" y="98" text-anchor="middle" font-size="10.5" fill="#1E2E38">~/testfile_30MB.bin</text>
+<text x="450" y="122" text-anchor="middle" font-size="10" fill="#54666F">kontrola: ssh … sha256sum</text>
+<rect x="680" y="44" width="200" height="124" rx="14" fill="#FFFFFF" stroke="#47657D" stroke-width="2"/>
+<text x="780" y="72" text-anchor="middle" font-size="13" font-weight="700" fill="#1E2E38">Klient · kopie</text>
+<text x="780" y="98" text-anchor="middle" font-size="10.5" fill="#1E2E38">~/prijato/testfile_30MB.bin</text>
+<text x="780" y="122" text-anchor="middle" font-size="10" fill="#54666F">jiný adresář!</text>
+<path d="M226 106 L344 106" stroke="#47657D" stroke-width="2.2" fill="none"/>
+<path d="M336 101 L344 106 L336 111" stroke="#47657D" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="285" y="92" text-anchor="middle" font-size="11" font-weight="700" fill="#47657D">① scp / put</text>
+<text x="285" y="128" text-anchor="middle" font-size="10" fill="#54666F">na server</text>
+<path d="M556 106 L674 106" stroke="#71801A" stroke-width="2.2" fill="none"/>
+<path d="M666 101 L674 106 L666 111" stroke="#71801A" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="615" y="92" text-anchor="middle" font-size="11" font-weight="700" fill="#71801A">② scp / get</text>
+<text x="615" y="128" text-anchor="middle" font-size="10" fill="#54666F">zpět</text>
+<path d="M120 172 V200 H780 V172" stroke="#2E4657" stroke-width="2" fill="none" stroke-linejoin="round"/>
+<circle cx="450" cy="200" r="13" fill="#DBF02A" stroke="#71801A" stroke-width="2"/>
+<text x="450" y="205" text-anchor="middle" font-size="15" font-weight="800" fill="#1E2E38">=</text>
+<text x="450" y="232" text-anchor="middle" font-size="11" font-weight="700" fill="#2E4657">③ sha256sum originálu = sha256sum kopie (nebo cmp bez výstupu)</text>
+<rect x="60" y="256" width="780" height="58" rx="12" fill="#F6E9E7" stroke="#B5453B" stroke-width="1.6"/>
+<text x="450" y="280" text-anchor="middle" font-size="11" font-weight="700" fill="#B5453B">✗ Past: stažení pod stejným jménem do stejného adresáře</text>
+<text x="450" y="298" text-anchor="middle" font-size="10" fill="#1E2E38">přepíše originál na klientu — porovnáváte soubor sám se sebou a o originál jste přišli</text>
+</svg>
+        <figcaption>Obr. 2 — Okružní test přenosu. Kontrolní součet se počítá na obou koncích a musí vyjít stejně.</figcaption>
+      </figure>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Co zjišťuji</th><th>Příkaz</th><th>Poznámka</th></tr></thead>
+          <tbody>
+            <tr><td>Velikost a práva</td><td><code>ls -l soubor</code> · <code>ls -lh</code></td><td><code>-h</code> = velikost čitelně (30M)</td></tr>
+            <tr><td>Práva číselně a vlastník</td><td><code>stat -c '%A %a %U:%G %s B %n' soubor</code></td><td>na serveru: <code>ssh student@192.168.1.1 'stat …'</code></td></tr>
+            <tr><td>Shoda obsahu</td><td><code>sha256sum soubor</code> · <code>cmp a b</code></td><td>shodné součty = shodný obsah; <code>cmp</code> bez výpisu = shodné</td></tr>
+            <tr><td>Shoda adresářů</td><td><code>diff -r adresář1 adresář2</code></td><td>bez výpisu = shodné</td></tr>
+            <tr><td>Typ souboru</td><td><code>file soubor</code></td><td>pro samé nuly vypíše jen <code>data</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p><b>Testovací soubor ze samých nul.</b> Příkaz <code>dd if=/dev/zero … bs=1M count=30</code> vytvoří 30 × 1 MiB = <b>31 457 280 B</b> (<code>ls -lh</code> ukáže 30M). Obsah jsou samé nuly, proto <code>file</code> řekne jen <code>data</code>, soubor se výborně komprimuje (<code>-C</code>) a sám o sobě neodhalí přeházené bloky — shodu proto vždy ověřujte součtem <code>sha256sum</code>. Součet 30 MiB nul je pokaždé stejný (<code>75c91b29…92915c1d</code>), takže ho máte s čím porovnat. Realističtější soubor dá <code>dd if=/dev/urandom …</code>.</p>
+      </div>
+      <h3>F · Příkazy sftp v kostce</h3>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Příkaz na promptu <code>sftp&gt;</code></th><th>Význam</th><th>Pozn.</th></tr></thead>
+          <tbody>
+            <tr><td><b>pwd</b> · <b>cd</b> · <b>ls -l</b></td><td>kde jsem · změň adresář · výpis s právy (na <b>serveru</b>)</td><td>po přihlášení jste v domovském adresáři účtu</td></tr>
+            <tr><td><b>lpwd</b> · <b>lcd</b> · <b>lls</b> · <b>lmkdir</b></td><td>totéž na <b>klientu</b> (předpona <code>l</code> = local)</td><td><code>lcd stazeno</code> určí, kam půjde <code>get</code></td></tr>
+            <tr><td><b>put</b> soubor [cíl] · <b>get</b> soubor [cíl]</td><td>nahraj na server · stáhni z serveru</td><td>přepínače <code>-a -p -R</code>, zástupné znaky <code>*.txt</code></td></tr>
+            <tr><td><b>mkdir</b> · <b>rm</b> · <b>rmdir</b></td><td>vytvoř adresář · smaž soubor · smaž prázdný adresář (na serveru)</td><td></td></tr>
+            <tr><td><b>rename</b> starý nový</td><td>přejmenuj nebo přesuň na serveru</td><td>příkaz <code>mv</code> v sftp není; cíl je celá cesta včetně jména: <code>rename a.txt sklad/a.txt</code></td></tr>
+            <tr><td><b>chmod</b> mód cesta · <b>df</b> -h</td><td>změň práva · volné místo</td><td></td></tr>
+            <tr><td><b>!příkaz</b> · <b>help</b> · <b>bye</b></td><td>spusť příkaz na klientu (např. <code>!sha256sum soubor</code>) · nápověda · konec</td><td></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="resources"></div>
+
+      <h3>Rychlá kontrola porozumění</h3>
+      <div class="quiz-box">
+        <div class="quiz-progress" id="quiz-progress">0 / 0 správně</div>
+        <div id="quiz-body"></div>
+      </div>
+    </section>
+
+    <!-- ACT -->
+    <section id="reseni">
+      <span class="eyebrow">Act <span class="phase-en">· Jednání</span></span>
+      <h2>SCP a SFTP na Debianu – Zadání pro žáky</h2>
+      <p class="lede">Hodina má 45 minut: zhruba <b>15 min</b> výklad s diagramy, <b>30 min</b> praktická část: <b>příprava</b> souboru (4 min) → <b>A</b> SCP (9 min) → <b>B</b> SFTP (11 min) → <b>C</b> bezpečnost a <b>D</b> závěrečné otázky (6 min, případně dokončit doma). Přenosy děláte z <b>Klienta</b> (192.168.1.2) na <b>Server</b> (192.168.1.1) pod účtem <code>student</code>. Předpoklad z kapitoly 12: na Serveru běží <code>sshd</code> a Klient se na něj umí přihlásit <b>klíčem</b>. Časy jsou orientační.</p>
+      <div class="callout">
+        <p><b>1. Metodika a cíle hodiny</b><br>Cílem cvičení je procvičit přenos souborů mezi klientem a serverem pomocí SCP a SFTP, ověřit konfiguraci SSH serveru a pochopit rozdíly mezi SCP a SFTP.<br>Po absolvování cvičení bude žák schopen:</p>
+        <ul>
+          <li>1.1 Přenášet soubory mezi klientem a serverem pomocí SCP</li>
+          <li>1.2 Spravovat soubory na serveru pomocí SFTP</li>
+          <li>1.3 Vysvětlit rozdíl mezi SCP a SFTP</li>
+          <li>1.4 Uplatnit bezpečné přihlášení přes SSH klíče</li>
+          <li>1.5 Generovat testovací soubory pro přenosy</li>
+        </ul>
+        <p style="margin:.7rem 0 0;"><b>2. Organizační pokyny</b></p>
+        <ul>
+          <li>2.1 Pracuj samostatně</li>
+          <li>2.2 Příkazy zadávej ručně do terminálu</li>
+          <li>2.3 Každou změnu nebo přenos ověř funkčností</li>
+          <li>2.4 Všechny přenesené soubory eviduj (umístění a oprávnění)</li>
+        </ul>
+      </div>
+      <div id="act-phases"></div>
+      <div class="progress-row">
+        <div class="progress-track"><span id="act-bar"></span></div>
+        <div class="progress-label" id="act-label">0 / 0 kroků hotovo</div>
+      </div>
+      <div class="artifact-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.3c0-1 .8-1.8 1.8-1.8h4l1.8 2h9.9c1 0 1.8.8 1.8 1.8v8.7c0 1-.8 1.8-1.8 1.8H5.8c-1 0-1.8-.8-1.8-1.8Z"/></svg>
+        <div>
+          <div class="at">Artefakt do Master Challenge</div>
+          <div class="av" id="artifact-text"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HODNOCENÍ -->
+    <section id="hodnoceni">
+      <span class="eyebrow">Evaluate <span class="phase-en">· Hodnocení</span></span>
+      <h2>Hodnocení a sebehodnocení</h2>
+      <p class="lede">Hodnoticí rámec platí pro celý předmět Serverové služby (4 kritéria); u dnešní kapitoly se promítá takto.</p>
+
+      <div class="rubric-grid">
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Teoretické znalosti</h4><span class="weight-badge">25 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — plete si SFTP s FTP nebo FTPS a neví, že <code>scp</code> a <code>sftp</code> běží přes SSH.</li>
+            <li><b>Rozvíjející se</b> — popíše FTP, FTPS, SFTP a SCP, ale nezná porty nebo počet spojení.</li>
+            <li><b>Očekávaná úroveň</b> — správně srovná čtyři protokoly (šifrování, spojení, porty), vysvětlí vazbu na SSH a rozdíl <code>scp</code> × <code>sftp</code>.</li>
+            <li><b>Nad rámec</b> — ví, že od OpenSSH 9.0 používá i <code>scp</code> protokol SFTP (<code>-O</code> pro starý), a vysvětlí řádek <code>Subsystem sftp</code>.</li>
+          </ul>
+        </div>
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Praktická realizace</h4><span class="weight-badge">40 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — vytvoří testovací soubor, ale přenos nedokončí.</li>
+            <li><b>Rozvíjející se</b> — splní část A, v části B potřebuje vést; shodu neověřuje.</li>
+            <li><b>Očekávaná úroveň</b> — splní části A a B, přenosy ověří kontrolním součtem a oprávnění zapíše.</li>
+            <li><b>Nad rámec</b> — přenáší adresáře i dávkově (<code>sftp -b</code>), použije <code>scp -p</code> a vysvětlí rozdíl v právech.</li>
+          </ul>
+        </div>
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Aplikace v praxi</h4><span class="weight-badge">20 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — stáhne soubor pod stejným jménem do stejného adresáře a přijde o originál.</li>
+            <li><b>Rozvíjející se</b> — stahuje do jiného adresáře, ale kontrolu shody neprovede.</li>
+            <li><b>Očekávaná úroveň</b> — používá okružní test, klíče místo hesel a zná zásady zabezpečení přenosu.</li>
+            <li><b>Nad rámec</b> — navrhne účet jen pro přenos souborů (<code>internal-sftp</code> a <code>ChrootDirectory</code>).</li>
+          </ul>
+        </div>
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Samostatnost a zapojení</h4><span class="weight-badge">15 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — potřebuje pomoc u každého kroku.</li>
+            <li><b>Rozvíjející se</b> — zvládne část A samostatně, část B s nápovědou.</li>
+            <li><b>Očekávaná úroveň</b> — pracuje samostatně, příkazy zadává ručně, nejasnosti hledá v <code>man scp</code> a <code>man sftp</code>.</li>
+            <li><b>Nad rámec</b> — pomůže spolužákovi najít, proč mu přenos selhává (port, klíč, oprávnění).</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Sebehodnocení před odevzdáním</h3>
+      <p class="lede" style="margin-bottom:.8rem;">Než úkol odevzdáte, zaškrtněte, co už bezpečně umíte:</p>
+      <ul class="checklist" id="eval-checklist">
+        <li><input type="checkbox" id="ev-1"><label for="ev-1">Umím srovnat FTP, FTPS, SFTP a SCP: šifrování, počet spojení a porty.</label></li>
+        <li><input type="checkbox" id="ev-2"><label for="ev-2">Umím vysvětlit, proč <code>scp</code> a <code>sftp</code> fungují přes SSH na portu 22 a jaký řádek v <code>sshd_config</code> zapíná SFTP.</label></li>
+        <li><input type="checkbox" id="ev-3"><label for="ev-3">Umím vytvořit testovací soubor příkazem <code>dd</code> a zjistit jeho velikost a obsah.</label></li>
+        <li><input type="checkbox" id="ev-4"><label for="ev-4">Umím pomocí <code>scp</code> přenést soubor i adresář na server a zpět.</label></li>
+        <li><input type="checkbox" id="ev-5"><label for="ev-5">Umím ověřit shodu přeneseného souboru nebo adresáře (<code>sha256sum</code>, <code>cmp</code>, <code>diff -r</code>) a vím, proč nestahovat přes originál.</label></li>
+        <li><input type="checkbox" id="ev-6"><label for="ev-6">Umím se připojit přes <code>sftp</code>, nahrát a stáhnout soubory a použít <code>lcd</code>, <code>lls</code>, <code>!příkaz</code>.</label></li>
+        <li><input type="checkbox" id="ev-7"><label for="ev-7">Umím v <code>sftp</code> vytvořit adresář, přesunout soubory (<code>rename</code>), smazat soubor a ověřit to.</label></li>
+        <li><input type="checkbox" id="ev-8"><label for="ev-8">Umím zjistit oprávnění souborů po přenosu a vysvětlit rozdíl <code>scp</code> × <code>sftp</code> a výhody klíčů.</label></li>
+      </ul>
+      <div class="progress-row">
+        <div class="progress-track"><span id="eval-bar"></span></div>
+        <div class="progress-label" id="eval-label">0 / 8 zvládnuto</div>
+      </div>
+    </section>
+
+    <!-- REFLECT, DOCUMENT & SHARE -->
+    <section id="reflexe">
+      <span class="eyebrow">Reflect, Document &amp; Share <span class="phase-en">· průběžně</span></span>
+      <h2>Reflexe a sdílení</h2>
+      <p class="lede">Zapište si stručné odpovědi — jsou součástí vašeho portfolia a podkladem pro hodnocení.</p>
+      <div class="reflect-grid" id="reflect-grid"></div>
+      <div class="share-note">📎 Výpisy <code>ls -lh</code> a <code>file</code> testovacího souboru, kontrolní součty originálu a kopií, výpis oprávnění na serveru po SCP i SFTP, záznam relace <code>sftp</code> a odpovědi na otázky částí C a D ukládejte do sdílené složky týmu.</div>
+    </section>
+
+    <!-- SOURCES -->
+    <section id="zdroje">
+      <span class="eyebrow">Ověřené zdroje</span>
+      <h2>Zdroje</h2>
+      <p class="lede">Pouze zdroje ověřené podle pravidel z metodiky CBL — manuálové stránky OpenSSH, standardy IETF (RFC), registr portů IANA a manuálové stránky použitých nástrojů.</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Zdroj</th><th>Typ</th><th>Poznámka</th></tr></thead>
+          <tbody id="src-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="pagefoot">
+      <span>Edu-Linux · Kapitola 13 · předmět Serverové služby, 4. ročník · SPŠ EI Ostrava</span>
+      <span id="foot-num"></span>
+    </footer>
+  </div>
+</div>
+
+<script>
+(function(){
+
+/* ==========================================================================
+   OBSAH KAPITOLY 13 — SCP a SFTP
+   ========================================================================== */
+
+  // Pomocná funkce: převede prostý text příkazů na barevný terminálový blok.
+  //   řádek začínající "# "  = komentář (barevně)
+  //   řádek začínající "| "  = obsah konfiguračního souboru / ukázkový výstup (barevně, značka "| " se odstraní)
+  //   ostatní řádky           = příkazy
+  function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  function cmd(txt){
+    var out = txt.replace(/^\n/,"").replace(/\n$/,"").split("\n").map(function(l){
+      if(l === "#" || l.indexOf("# ") === 0) return '<span class="c">'+esc(l)+'</span>';
+      if(l === "|" || l.indexOf("| ") === 0) return '<span class="c">'+esc(l.slice(2))+'</span>';
+      return esc(l);
+    }).join("\n");
+    return '<pre class="cmdblock"><code>'+out+'</code></pre>';
+  }
+  // Vzorové odpovědi na vysvětlovací úkoly (zobrazí se spolu s řešením)
+  function answers(list){
+    return '<div class="model-answers"><p class="ma-head">Vzorové odpovědi</p><dl>' +
+      list.map(function(a){ return '<dt>'+a[0]+'</dt><dd>'+a[1]+'</dd>'; }).join("") + '</dl></div>';
+  }
+
+  var TOPIC = {
+    num: "13",
+    title: "SCP a SFTP",
+    hours: "1 h",
+    ctLabel: "Edu-Linux · Serverové služby · Master Challenge Škola X"
+  };
+
+  var ENGAGE = {
+    bigIdea: "Soubory se mezi Klientem a Serverem přenášejí <b>bezpečně uvnitř SSH</b> — příkazem <code>scp</code> (rychlé jednorázové kopírování) nebo <code>sftp</code> (interaktivní práce se soubory na serveru). Obě využívají to, co už znáte z kapitoly 12: port 22, účet, klíče a otisk serveru. Staré <b>FTP</b> posílá hesla i data čitelně a <b>FTPS</b> je jeho zabezpečená varianta s TLS.",
+    eq: "Jak dostat soubory na Server a zpět tak, aby je nikdo cestou nepřečetl — a jak poznám, že dorazily celé, nezměněné a s očekávanými oprávněními?",
+    challenge: "Správce Školy X potřebuje na Server dostat konfigurace a zálohy a stahovat zpět logy. Na <b>Klientovi</b> vytvořte 30MB testovací soubor. Příkazem <code>scp</code> ho přeneste na <b>Server</b>, stáhněte zpět <b>do jiného adresáře</b> a ověřte shodu. Totéž udělejte s celým adresářem. Pak se připojte přes <code>sftp</code>, nahrajte a stáhněte soubory a na serveru vytvořte adresář, přesuňte do něj soubory a jeden smažte. Na závěr vysvětlete rozdíl mezi SCP a SFTP a navrhněte zabezpečení přenosů v síti."
+  };
+
+  var INVESTIGATE = {
+    guidingQuestions: [
+      "Čím se liší FTP, FTPS, SFTP a SCP — které šifrují, kolik TCP spojení a jaké porty používají?",
+      "Proč SFTP a SCP nepotřebují vlastní službu ani vlastní port a co z kapitoly 12 využívají?",
+      "Když od OpenSSH 9.0 používá i příkaz scp protokol SFTP, v čem se tyto dva příkazy liší dnes?",
+      "Který nástroj zvolím pro jednorázové zkopírování adresáře a který pro prohlížení, mazání a přejmenování souborů na serveru?",
+      "Jak po přenosu poznám, že soubor dorazil celý a nezměněný — a jak se nestane, že přepíšu originál?"
+    ],
+    resources: [
+      {
+        title: "scp(1) — příkaz scp",
+        tag: "official",
+        items: [
+          "Syntaxe vzdálené strany je <code>[user@]host:[path]</code>, případně URI <code>scp://[user@]host[:port][/path]</code>. „Since OpenSSH 9.0, scp has used the SFTP protocol for transfers by default.“ Volba <code>-O</code> použije „the legacy SCP protocol“.",
+          "Volby: <code>-r</code> adresáře (symbolické odkazy se sledují), <code>-p</code> zachová časy a práva, <code>-P port</code> port (velké P), <code>-i</code> soubor s klíčem, <code>-C</code> komprese, <code>-l</code> omezení rychlosti v Kbit/s, <code>-q</code> bez ukazatele, <code>-v</code> podrobně, <code>-J</code> přeskokový server, <code>-o</code> volba ve formátu ssh_config.",
+          "CAVEATS: starý protokol (<code>-O</code>) „requires execution of the remote user's shell to perform glob(3) pattern matching“ — speciální znaky je nutné chránit uvozovkami.",
+          "<a href='https://man7.org/linux/man-pages/man1/scp.1.html' target='_blank' rel='noopener'>man7.org/linux/man-pages/man1/scp.1.html</a>"
+        ]
+      },
+      {
+        title: "sftp(1) — příkaz sftp a jeho příkazy",
+        tag: "official",
+        items: [
+          "„A file transfer program, similar to ftp(1), which performs all operations over an encrypted ssh(1) transport.“ Volby: <code>-P port</code>, <code>-i</code>, <code>-r</code> (rekurzivně, symbolické odkazy se nesledují), <code>-b batchfile</code> (dávka), <code>-C</code>, <code>-l</code>, <code>-a</code> (pokračování přerušeného přenosu), <code>-p</code> (zachovat časy a práva), <code>-q</code>, <code>-v</code>.",
+          "Příkazy v relaci: <code>get [-afpR]</code>, <code>put [-afpR]</code>, <code>ls [-1afhlnrSt]</code>, <code>lls</code>, <code>cd</code>/<code>lcd</code>, <code>pwd</code>/<code>lpwd</code>, <code>mkdir</code>/<code>lmkdir</code>, <code>rm</code>, <code>rmdir</code>, <code>rename</code>, <code>chmod</code>, <code>df [-hi]</code>, <code>bye</code>/<code>exit</code>/<code>quit</code>, <code>!příkaz</code>, <code>help</code>.",
+          "<a href='https://man7.org/linux/man-pages/man1/sftp.1.html' target='_blank' rel='noopener'>man7.org/linux/man-pages/man1/sftp.1.html</a>"
+        ]
+      },
+      {
+        title: "sshd_config(5) a sftp-server(8) — SFTP na straně serveru",
+        tag: "official",
+        items: [
+          "<code>Subsystem</code> nastavuje „external subsystem (e.g. file transfer daemon)“. Výchozí stav Debianu: <code>Subsystem sftp /usr/lib/openssh/sftp-server</code>. Hodnota <code>internal-sftp</code> je SFTP server uvnitř procesu <code>sshd</code>; <code>ForceCommand internal-sftp</code> vynutí jen SFTP a s <code>ChrootDirectory</code> nepotřebuje v chrootu žádné další soubory.",
+          "<code>ChrootDirectory</code>: všechny složky cesty musí být adresáře vlastněné rootem a nezapisovatelné skupinou ani ostatními.",
+          "<code>sftp-server</code> „is not intended to be called directly, but from sshd(8) using the Subsystem option“. Odkazuje na koncept <code>draft-ietf-secsh-filexfer-02</code> (rozpracovaný dokument, ne RFC).",
+          "<a href='https://manpages.debian.org/testing/openssh-server/sshd_config.5.en.html' target='_blank' rel='noopener'>manpages.debian.org/testing/openssh-server/sshd_config.5.en.html</a> · <a href='https://man.archlinux.org/man/sftp-server.8.en' target='_blank' rel='noopener'>man.archlinux.org/man/sftp-server.8.en</a>"
+        ]
+      },
+      {
+        title: "RFC 959 a RFC 4217 — FTP a FTP přes TLS",
+        tag: "official",
+        items: [
+          "RFC 959: FTP má <b>řídicí spojení</b> (příkazy a odpovědi, protokol Telnet) a <b>datové spojení</b>, přes které se přenášejí soubory. Výchozí datový port je „adjacent to the control connection port (i.e., L-1)“, příkaz <code>PASV</code> nechá server čekat na spojení od klienta. Hesla se posílají příkazem <code>PASS</code> jako text.",
+          "RFC 4217: bezpečnost FTP pomocí TLS nad RFC 2228. Explicitní režim: relace začíná na řídicím portu 21 nezabezpečeně, klient pošle <code>AUTH TLS</code>, server odpoví 234 a TLS se vyjedná na řídicím spojení; <code>PBSZ 0</code> a <code>PROT P</code> (Private = TLS) zapnou ochranu dat. Implicitní režim a porty 989/990 RFC nepopisuje.",
+          "<a href='https://www.rfc-editor.org/rfc/rfc959.html' target='_blank' rel='noopener'>rfc-editor.org/rfc/rfc959</a> · <a href='https://www.rfc-editor.org/rfc/rfc4217.html' target='_blank' rel='noopener'>rfc-editor.org/rfc/rfc4217</a>"
+        ]
+      },
+      {
+        title: "RFC 4251 a registr portů IANA — SSH a čísla portů",
+        tag: "official",
+        items: [
+          "RFC 4251: architektura SSH — transportní vrstva (autentizace serveru, důvěrnost, integrita), vrstva ověření uživatele a vrstva spojení, která šifrovaný tunel rozděluje do více logických kanálů.",
+          "Registr IANA: <code>ftp-data 20/tcp</code> („File Transfer [Default Data]“), <code>ftp 21/tcp</code> („File Transfer Protocol [Control]“), <code>ftps-data 989/tcp</code> a <code>ftps 990/tcp</code> („ftp protocol … over TLS/SSL“). SSH používá <code>22/tcp</code> (výchozí <code>Port 22</code> v <code>sshd_config</code>).",
+          "<a href='https://www.rfc-editor.org/rfc/rfc4251.html' target='_blank' rel='noopener'>rfc-editor.org/rfc/rfc4251</a> · <a href='https://www.iana.org/assignments/service-names-port-numbers?search=ftp' target='_blank' rel='noopener'>iana.org/assignments/service-names-port-numbers</a>"
+        ]
+      },
+      {
+        title: "lftp(1) a rsync(1) — další klienti",
+        tag: "official",
+        items: [
+          "lftp: „can handle several file access methods — FTP, FTPS, HTTP, HTTPS, HFTP, FISH, SFTP and file.“ (FTPS a HTTPS jen při sestavení s knihovnou GnuTLS nebo OpenSSL; odkaz vede na starší vydání manuálu.)",
+          "rsync: „For remote transfers, a modern rsync uses ssh for its communications“; jiný vzdálený shell se nastaví volbou <code>-e</code>.",
+          "<a href='https://manpages.debian.org/jessie/lftp/lftp.1' target='_blank' rel='noopener'>manpages.debian.org/jessie/lftp/lftp.1</a> · <a href='https://man7.org/linux/man-pages/man1/rsync.1.html' target='_blank' rel='noopener'>man7.org/linux/man-pages/man1/rsync.1.html</a>"
+        ]
+      }
+    ]
+  };
+
+  var QUIZ = [
+    {
+      q: "Který z protokolů přenáší soubory <b>jedním šifrovaným TCP spojením na portu 22</b>?",
+      opts: ["FTP", "FTPS (explicitní)", "SFTP", "FTP v pasivním režimu"],
+      correct: 2,
+      explain: "SFTP jede kanálem uvnitř SSH, tedy jedním šifrovaným spojením na portu 22. FTP a FTPS mají vždy dvě spojení (řídicí a datové) a porty 21 / 20 (v implicitním režimu FTPS 990 / 989)."
+    },
+    {
+      q: "Co je <b>FTPS</b>?",
+      opts: ["FTP spuštěné uvnitř tunelu SSH", "jiné jméno pro SFTP", "FTP s TLS — řídicí spojení se přepne příkazem AUTH TLS, data chrání PROT P", "FTP s hesly uloženými jako hash"],
+      correct: 2,
+      explain: "FTPS je FTP zabezpečené TLS (RFC 4217). S SSH nemá nic společného — to je SFTP, který s FTP sdílí jen jméno."
+    },
+    {
+      q: "Co dělá příkaz <code>scp</code> od OpenSSH 9.0 ve výchozím stavu?",
+      opts: ["Používá starý protokol SCP/RCP", "Přenáší soubory protokolem SFTP přes SSH; starý protokol vrací volba -O", "Používá FTPS", "Spouští samostatného démona scpd"],
+      correct: 1,
+      explain: "Manuál scp(1): „Since OpenSSH 9.0, scp has used the SFTP protocol for transfers by default.“ Starý protokol se zapíná přepínačem <code>-O</code>."
+    },
+    {
+      q: "Který řádek v <code>/etc/ssh/sshd_config</code> zapíná na serveru podporu SFTP?",
+      opts: ["Protocol sftp", "EnableSFTP yes", "Subsystem sftp /usr/lib/openssh/sftp-server", "Port 115"],
+      correct: 2,
+      explain: "SFTP je subsystém SSH. Na Debianu ho definuje řádek <code>Subsystem sftp /usr/lib/openssh/sftp-server</code>. Zkontrolujete ho příkazem <code>sudo sshd -T | grep -i subsystem</code>."
+    },
+    {
+      q: "SSH server poslouchá na portu 2222. Jak se <code>scp</code> připojí?",
+      opts: ["scp -p 2222 soubor student@server:", "scp -P 2222 soubor student@server:", "scp --port 2222 soubor student@server:", "scp soubor student@server:2222"],
+      correct: 1,
+      explain: "U <code>scp</code> a <code>sftp</code> se port zadává <b>velkým</b> <code>-P</code> (u <code>ssh</code> malým <code>-p</code>). Malé <code>-p</code> u <code>scp</code> znamená zachovat časy a práva."
+    },
+    {
+      q: "Na Klientu už existuje <code>~/testfile_30MB.bin</code>. Co udělá <code>scp student@192.168.1.1:~/testfile_30MB.bin ~/testfile_30MB.bin</code>?",
+      opts: ["Zeptá se, zda soubor přepsat", "Tiše přepíše lokální soubor staženou kopií", "Uloží kopii pod názvem s příponou .1", "Odmítne přenos"],
+      correct: 1,
+      explain: "Scp ani sftp se před přepsáním neptají. Proto při okružním testu stahujte do <b>jiného adresáře</b> (nebo pod jiným jménem), jinak porovnáváte soubor sám se sebou."
+    }
+  ];
+
+  var ACT = [
+    {
+      num: "P", en: "Příprava · Klient + Server", title: "3. PŘÍPRAVA TESTOVACÍHO SOUBORU",
+      body: "<p>⏱ orientačně 4 min. Soubor vytváříte na <b>Klientovi</b>. <code>bs=1M</code> znamená blok 1 MiB, takže „30 MB“ je přesně 30 MiB = 31 457 280 B. Položky <b>3.4</b> a <b>3.5</b> jsou doplněné předpoklady: bez běžícího SSH serveru s podporou SFTP a bez přihlášení klíčem (kap. 12) by další části nešly splnit. Pokud účet <code>student</code> na Serveru ještě není, vytvořte ho a vložte do něj veřejný klíč Klienta (postup v řešení).</p>",
+      checklist: [
+        "<b>3.1</b> Vytvoř testovací soubor o velikosti 30 MB na klientovi, který bude použit pro přenosy.",
+        "<b>3.2</b> Použij příkaz: <code>dd if=/dev/zero of=~/testfile_30MB.bin bs=1M count=30</code>",
+        "<b>3.3</b> Ověř velikost souboru příkazem <code>ls -lh</code> a jeho obsah příkazem <code>file ~/testfile_30MB.bin</code>.",
+        "<b>3.4 (doplněno)</b> Na Serveru ověř, že SSH server běží a nabízí subsystém SFTP.",
+        "<b>3.5 (doplněno)</b> Z Klienta se přihlas jako <code>student</code> klíčem — bez zadání hesla účtu."
+      ],
+      extra: cmd(`
+# ===== 3.1–3.3 – na Klientu =====
+dd if=/dev/zero of=~/testfile_30MB.bin bs=1M count=30
+| 30+0 records in
+| 30+0 records out
+| 31457280 bytes (31 MB, 30 MiB) copied, …
+ls -lh ~/testfile_30MB.bin
+| -rw-r--r-- 1 … 30M … /home/…/testfile_30MB.bin
+ls -l ~/testfile_30MB.bin               # přesná velikost v bajtech: 31457280
+file ~/testfile_30MB.bin
+| /home/…/testfile_30MB.bin: data        # samé nuly → jen "data"
+# kontrolní součet originálu – budete ho porovnávat dál (30 MiB nul vždy dá stejný)
+sha256sum ~/testfile_30MB.bin
+| 75c91b29d5522c8a97c779e50bc33f11e07ed37b2baa31c8c727016e92915c1d  /home/…/testfile_30MB.bin
+
+# ===== 3.4 – na Serveru =====
+systemctl is-active ssh                  # active
+sudo sshd -T | grep -i subsystem
+| subsystem sftp /usr/lib/openssh/sftp-server
+
+# ===== 3.5 – na Klientu =====
+ssh student@192.168.1.1 'id -un'         # vypíše student, heslo se nepožaduje
+# Chybí-li účet nebo klíč (na Serveru, např. přes konzoli VMware):
+sudo adduser student
+sudo install -d -m 700 -o student -g student /home/student/.ssh
+# na Klientu: cat ~/.ssh/id_ed25519.pub  → řádek vložit na Serveru:
+echo 'ssh-ed25519 AAAA… klient' | sudo tee -a /home/student/.ssh/authorized_keys
+sudo chown student:student /home/student/.ssh/authorized_keys
+sudo chmod 600 /home/student/.ssh/authorized_keys
+`) + answers([
+        ["3.3 Obsah souboru", "Příkaz <code>file</code> vypíše jen <code>data</code>: soubor tvoří samé nulové bajty, nemá rozpoznatelný typ. Právě proto jeho shodu po přenosu ověřujeme kontrolním součtem, ne pohledem."]
+      ])
+    },
+    {
+      num: "A", en: "SCP · Klient → Server", title: "4. ČÁST A – SCP (Secure Copy)",
+      body: "<p>⏱ orientačně 9 min. Pracujte na <b>Klientovi</b>. Syntaxe: <code>scp ZDROJ CÍL</code>; vzdálená strana má tvar <code>student@192.168.1.1:cesta</code> (prázdná cesta nebo <code>~/</code> = domovský adresář). Při <b>stahování</b> použijte <b>jiný adresář</b> nebo jiné jméno než originál — scp se před přepsáním nezeptá a o originál byste přišli. Shodu obsahu porovnávejte kontrolním součtem, ne jen velikostí.</p>",
+      checklist: [
+        "<b>4.1 Úkol A1 – Přenos souboru na server</b> — <b>4.1.1</b> Přenes soubor <code>testfile_30MB.bin</code> na server do domovského adresáře uživatele <code>student</code>.",
+        "<b>4.1.2</b> Ověř doručení a oprávnění.",
+        "<b>4.2 Úkol A2 – Přenos souboru ze serveru</b> — <b>4.2.1</b> Přenes soubor zpět na klienta.",
+        "<b>4.2.2</b> Porovnej obsah souboru s originálem.",
+        "<b>4.3 Úkol A3 – Přenos více souborů/adresářů</b> — <b>4.3.1</b> Vytvoř adresář s několika soubory včetně <code>testfile_30MB.bin</code>.",
+        "<b>4.3.2</b> Přenes adresář na server a ověř obsah.",
+        "<b>4.3.3</b> Přenes zpět a porovnej."
+      ],
+      extra: cmd(`
+# ===== A1 – na Klientu =====
+scp ~/testfile_30MB.bin student@192.168.1.1:~/
+| testfile_30MB.bin                      100%   30MB …
+# 4.1.2 ověření na Serveru – bez otevření relace (ssh spustí jeden příkaz)
+ssh student@192.168.1.1 'ls -l ~/testfile_30MB.bin'
+ssh student@192.168.1.1 'stat -c "%A %a %U:%G %s B  %n" ~/testfile_30MB.bin'
+| -rw-r--r-- 644 student:student 31457280 B  /home/student/testfile_30MB.bin
+ssh student@192.168.1.1 'sha256sum ~/testfile_30MB.bin'   # musí vyjít jako na Klientu
+
+# ===== A2 – zpět do JINÉHO adresáře =====
+mkdir -p ~/prijato
+scp student@192.168.1.1:~/testfile_30MB.bin ~/prijato/
+sha256sum ~/testfile_30MB.bin ~/prijato/testfile_30MB.bin   # dva shodné součty
+cmp ~/testfile_30MB.bin ~/prijato/testfile_30MB.bin && echo shodne   # cmp bez výpisu = shodné
+
+# ===== A3 – adresář =====
+mkdir -p ~/davka
+cp ~/testfile_30MB.bin ~/davka/
+echo "ahoj" > ~/davka/a.txt
+echo "svet" > ~/davka/b.txt
+ls -l ~/davka
+scp -r ~/davka student@192.168.1.1:~/          # vznikne /home/student/davka
+ssh student@192.168.1.1 'ls -lR ~/davka'
+mkdir -p ~/zpet
+scp -r student@192.168.1.1:~/davka ~/zpet/     # vznikne ~/zpet/davka
+diff -r ~/davka ~/zpet/davka && echo adresare-shodne   # bez výpisu = shodné
+`) + answers([
+        ["4.1.2 Oprávnění", "Soubor na serveru vlastní uživatel <code>student</code> (vlastník = účet, pod kterým se přihlašujete). Práva vycházejí ze zdrojového souboru a z masky <code>umask</code> na serveru, typicky <code>-rw-r--r--</code> (644). Chcete-li zachovat práva a časy zdroje, použijte <code>scp -p</code>."],
+        ["4.2.2 Porovnání", "Shodné kontrolní součty <code>sha256sum</code> (nebo <code>cmp</code> bez výpisu). Samotná velikost shodu neprokazuje. Kdybyste soubor stáhli pod stejným jménem do stejného adresáře, originál by se přepsal a porovnání by nemělo smysl."],
+        ["4.3.2–4.3.3 Adresář", "<code>scp -r</code> kopíruje adresář rekurzivně. Pozor na rozdíl: neexistuje-li cíl, adresář se vytvoří pod novým jménem (<code>scp -r davka student@…:~/davka_p</code> vytvoří <code>davka_p</code>); existuje-li, vloží se dovnitř. Shodu adresářů ověří <code>diff -r</code>."]
+      ])
+    },
+    {
+      num: "B", en: "SFTP · Klient ↔ Server", title: "5. ČÁST B – SFTP (Secure File Transfer Protocol)",
+      body: "<p>⏱ orientačně 11 min. Pracujte na <b>Klientovi</b>: <code>sftp student@192.168.1.1</code>, poté zadáváte příkazy na promptu <code>sftp&gt;</code>. Příkazy začínající <code>l</code> (<code>lcd</code>, <code>lls</code>, <code>lpwd</code>, <code>lmkdir</code>) pracují na <b>Klientovi</b>, ostatní na <b>Serveru</b>; <code>!příkaz</code> spustí příkaz lokálně. V sftp <b>není <code>mv</code></b> — přesun se dělá příkazem <code>rename</code> a cíl je celá cesta včetně jména souboru. Po přihlášení jste v domovském adresáři účtu, <code>cd ~</code> nepoužívejte.</p>",
+      checklist: [
+        "<b>5.1 Úkol B1 – Připojení k serveru</b> — <b>5.1.1</b> Připoj se k serveru přes SFTP.",
+        "<b>5.1.2</b> Prozkoumej obsah domovského adresáře.",
+        "<b>5.1.3</b> Zaznamenej seznam souborů a oprávnění.",
+        "<b>5.2 Úkol B2 – Nahrání a stažení souboru</b> — <b>5.2.1</b> Nahraj nový textový soubor a <code>testfile_30MB.bin</code> přes SFTP.",
+        "<b>5.2.2</b> Stáhni zpět soubory do jiného adresáře.",
+        "<b>5.2.3</b> Ověř shodu obsahu souborů.",
+        "<b>5.3 Úkol B3 – Správa souborů</b> — <b>5.3.1</b> Vytvoř na serveru nový adresář.",
+        "<b>5.3.2</b> Přesuň do něj nahrané soubory.",
+        "<b>5.3.3</b> Odstraň jeden soubor a ověř odstranění."
+      ],
+      extra: cmd(`
+# ===== příprava na Klientu: nový textový soubor a cílový adresář =====
+echo "Ahoj z klienta" > ~/poznamka.txt
+mkdir -p ~/stazeno
+
+# ===== B1 – připojení (na Klientu) =====
+sftp student@192.168.1.1
+| Connected to 192.168.1.1.
+| sftp>
+# --- dále příkazy zadávané na promptu sftp> ---
+pwd                       # Remote working directory: /home/student
+ls -l                     # soubory a oprávnění na SERVERU (5.1.2, 5.1.3)
+lpwd                      # kde jsem na KLIENTU
+
+# ===== B2 – nahrání a stažení =====
+lcd ~
+put poznamka.txt
+put testfile_30MB.bin     # soubor už na serveru z části A je, put ho přepíše stejným obsahem
+ls -l
+lcd ~/stazeno             # sem půjdou stažené soubory
+get poznamka.txt
+get testfile_30MB.bin
+lls -l
+# 5.2.3 kontrola uvnitř sftp: ! spustí příkaz na Klientu
+!sha256sum ~/testfile_30MB.bin ~/stazeno/testfile_30MB.bin
+
+# ===== B3 – správa souborů na serveru =====
+mkdir sklad
+rename poznamka.txt sklad/poznamka.txt
+rename testfile_30MB.bin sklad/testfile_30MB.bin
+ls -l sklad
+rm sklad/poznamka.txt
+ls -l sklad               # poznamka.txt zmizela
+ls -l                     # v domově už zbyl jen sklad (a výsledky z části A)
+bye
+
+# ===== kontrola součtu přímo na Serveru (po bye, na Klientu) =====
+ssh student@192.168.1.1 'sha256sum ~/sklad/testfile_30MB.bin'
+`) + answers([
+        ["5.1.3 Seznam a oprávnění", "<code>ls -l</code> v sftp vypíše práva (např. <code>-rw-r--r--</code>), vlastníka <code>student</code>, velikost a datum. Zapište si výpis pro protokol, např. screenshotem."],
+        ["5.2.3 Shoda obsahu", "V sftp žádný příkaz pro kontrolní součet není. Porovná se lokálně přes <code>!sha256sum</code> originálu a staženého souboru; součet souboru ležícího na serveru zjistí <code>ssh student@192.168.1.1 'sha256sum …'</code>. Všechny tři hodnoty musí být shodné."],
+        ["5.3.2 Přesun", "V sftp není <code>mv</code>. <code>rename starý nový</code> přesune soubor, když <i>nový</i> je celá cesta včetně jména souboru (<code>sklad/poznamka.txt</code>), ne jen adresář."]
+      ])
+    },
+    {
+      num: "C", en: "Bezpečnost · vysvětlení", title: "6. ČÁST C – Bezpečnost a vysvětlení",
+      body: "<p>⏱ orientačně 3 min. Odpovězte vlastními slovy, 2–4 věty ke každé otázce, a zapište do protokolu. Můžete použít i poznatky z kapitoly 12.</p>",
+      checklist: [
+        "<b>6.1</b> Vysvětli rozdíl mezi SCP a SFTP.",
+        "<b>6.2</b> Popiš výhody SSH klíčů.",
+        "<b>6.3</b> Jak zabezpečit přenos souborů v síti."
+      ],
+      extra: answers([
+        ["6.1 SCP × SFTP", "Oba přenášejí soubory <b>šifrovaně uvnitř SSH</b> (port 22, stejné ověření i otisk serveru). <code>scp</code> je jednorázový příkaz podobný <code>cp</code>: zkopíruje a skončí. <code>sftp</code> je interaktivní (nebo dávkový) klient, který navíc umí prohlížet (<code>ls</code>, <code>cd</code>), vytvářet a mazat (<code>mkdir</code>, <code>rm</code>), přejmenovat (<code>rename</code>), měnit práva (<code>chmod</code>) a navázat přerušený přenos (<code>-a</code>). Pozor: od OpenSSH 9.0 používá i <code>scp</code> na drátě protokol SFTP, starý protokol SCP/RCP je zastaralý (<code>scp -O</code>) — dnes se tedy liší hlavně použitím a funkcemi."],
+        ["6.2 Výhody klíčů", "Klíč Ed25519 nelze uhodnout hrubou silou jako heslo. Soukromý klíč <b>nikdy nejde po síti</b> a heslo účtu se nezadává. Přihlášení je bezheslové, vhodné pro skripty a dávky. Přístup lze odebrat smazáním jednoho řádku z <code>authorized_keys</code>. Soubor klíče lze chránit heslovou frází. Na serveru lze pak zakázat hesla (<code>PasswordAuthentication no</code>) a odpadnou útoky na hesla."],
+        ["6.3 Zabezpečení přenosu", "Přenášet jen přes šifrované protokoly (SFTP, SCP, případně FTPS), nikoli přes čisté FTP. Při prvním připojení ověřit otisk serveru. Používat klíče, zakázat přihlášení roota a hesel. Omezit dostupnost portu 22 (firewall, <code>ListenAddress</code>, <code>AllowUsers</code>). Účty určené jen pro soubory omezit na <code>ForceCommand internal-sftp</code> s <code>ChrootDirectory</code> (adresář musí vlastnit root a nesmí být zapisovatelný ostatním). Udržovat systém aktualizovaný a kontrolovat logy. Po přenosu ověřit kontrolním součtem a oprávnění."]
+      ])
+    },
+    {
+      num: "D", en: "Závěrečné otázky", title: "7. ČÁST D – Závěrečné otázky",
+      body: "<p>⏱ orientačně 3 min, případně dokončit doma. Odpovědi zapište do protokolu.</p>",
+      checklist: [
+        "<b>7.1</b> Rozdíl mezi SCP a SFTP při přenosu souborů?",
+        "<b>7.2</b> Jak zjistíš oprávnění souborů po přenosu?",
+        "<b>7.3</b> Příkazy pro hromadný přenos souborů?"
+      ],
+      extra: cmd(`
+# 7.2 oprávnění – na Klientu (lokální kopie) a na Serveru (vzdáleně)
+ls -l ~/prijato/testfile_30MB.bin
+stat -c '%A %a %U:%G %n' ~/prijato/testfile_30MB.bin
+ssh student@192.168.1.1 'ls -l ~/testfile_30MB.bin'
+# v relaci sftp:
+ls -l
+
+# 7.3 hromadný přenos
+scp a.txt b.txt student@192.168.1.1:~/                    # více souborů
+scp -r ~/davka student@192.168.1.1:~/                     # adresář
+scp 'student@192.168.1.1:~/davka/*.txt' ~/stazeno/        # zástupné znaky vzdáleně – v uvozovkách
+scp -rp ~/davka student@192.168.1.1:~/zaloha              # zachová časy a práva
+sftp -r student@192.168.1.1:davka ~/stazeno/              # adresář přes sftp
+# dávkový soubor (příkazy sftp, jeden na řádek); při chybě se dávka přeruší
+sftp -b prikazy.batch student@192.168.1.1
+# v relaci sftp: put -R adresář · get -R adresář · put *.txt · get *.txt
+`) + answers([
+        ["7.1 Rozdíl SCP × SFTP", "Viz 6.1: oba šifrují přes SSH. <code>scp</code> = jednorázové kopírování, <code>sftp</code> = relace se správou souborů, možností pokračovat v přerušeném přenosu a dávkami. Od OpenSSH 9.0 mluví oba protokolem SFTP; starý protokol SCP je volba <code>-O</code>."],
+        ["7.2 Oprávnění po přenosu", "Lokálně <code>ls -l</code> a <code>stat -c '%A %a %U:%G %n' soubor</code>; na serveru totéž příkazem <code>ssh student@192.168.1.1 'ls -l …'</code> nebo <code>ls -l</code> v relaci <code>sftp</code>. Vlastníkem je přihlášený účet, práva dává zdroj a <code>umask</code> serveru; <code>-p</code> (scp i sftp) zachová původní."],
+        ["7.3 Hromadný přenos", "<code>scp -r adresář cíl</code>, více zdrojů najednou (<code>scp a b cíl</code>), zástupné znaky vzdálené strany v uvozovkách. V sftp <code>get</code>/<code>put</code> se zástupnými znaky a <code>-R</code> pro adresáře, nebo dávka <code>sftp -b soubor</code>. (Příkazy <code>mget</code>/<code>mput</code> manuál OpenSSH nezmiňuje — používejte <code>get</code>/<code>put</code> se zástupnými znaky.) Nad rámec hodiny: <code>rsync -e ssh</code>."]
+      ])
+    }
+  ];
+
+  var ARTIFACT_TEXT = "Protokol „Přenos souborů SCP a SFTP na Serveru Školy X“ — výpisy: ls -lh a file testovacího souboru, kontrolní součty originálu a kopií (sha256sum), oprávnění souborů na serveru po scp i sftp, shoda adresáře po okružním přenosu (diff -r), záznam relace sftp (put, get, mkdir, rename, rm) a ověření smazání. K tomu odpovědi na části C (6.1–6.3) a D (7.1–7.3).";
+
+  var REFLECT = [
+    "Jak byste spolužákovi vysvětlili, proč SFTP není „FTP přes SSH“ a proč scp i sftp nepotřebují na serveru nic navíc?",
+    "Co by se stalo, kdybyste soubor stáhli pod stejným jménem do stejného adresáře? Jak jste se tomu vyhnuli a jak to poznáte?",
+    "Kdy byste v praxi sáhli po scp a kdy po sftp — a kdy po rsync?",
+    "Kde jinde než na Serveru Školy X se s přenosem souborů přes SSH setkáte (web hosting, zálohy, síťové prvky…) a co z dnešní hodiny tam využijete?"
+  ];
+
+  var SOURCES = [
+    {title:"scp(1) — OpenSSH", url:"https://man7.org/linux/man-pages/man1/scp.1.html", tag:"official", note:"Syntaxe host:cesta, volby -r -p -P -i -C -l -q -v -J -o, výchozí protokol SFTP od OpenSSH 9.0, volba -O, upozornění na zástupné znaky."},
+    {title:"sftp(1) — OpenSSH", url:"https://man7.org/linux/man-pages/man1/sftp.1.html", tag:"official", note:"Volby -P -r -b -a -p -C -l, příkazy get, put, ls, lls, cd, lcd, pwd, mkdir, rm, rmdir, rename, chmod, df, !příkaz."},
+    {title:"sshd_config(5) — openssh-server (Debian)", url:"https://manpages.debian.org/testing/openssh-server/sshd_config.5.en.html", tag:"official", note:"Subsystem sftp, internal-sftp, ForceCommand, ChrootDirectory a jeho požadavky na vlastnictví."},
+    {title:"sftp-server(8) — OpenSSH", url:"https://man.archlinux.org/man/sftp-server.8.en", tag:"official", note:"Server SFTP volaný z sshd přes Subsystem; odkaz na draft-ietf-secsh-filexfer-02."},
+    {title:"RFC 4251 — The Secure Shell (SSH) Protocol Architecture", url:"https://www.rfc-editor.org/rfc/rfc4251.html", tag:"official", note:"Tři vrstvy SSH: transport, ověření uživatele, spojení (kanály)."},
+    {title:"RFC 959 — File Transfer Protocol", url:"https://www.rfc-editor.org/rfc/rfc959.html", tag:"official", note:"Řídicí a datové spojení FTP, příkaz PASV, příkaz PASS."},
+    {title:"RFC 4217 — Securing FTP with TLS", url:"https://www.rfc-editor.org/rfc/rfc4217.html", tag:"official", note:"FTPS: AUTH TLS, PBSZ, PROT."},
+    {title:"IANA — Service Name and Transport Protocol Port Number Registry", url:"https://www.iana.org/assignments/service-names-port-numbers?search=ftp", tag:"official", note:"Porty ftp-data 20, ftp 21, ftps-data 989, ftps 990."},
+    {title:"lftp(1) — manuálová stránka (starší vydání Debianu)", url:"https://manpages.debian.org/jessie/lftp/lftp.1", tag:"official", note:"Klient pro FTP, FTPS, SFTP a další přístupové metody."},
+    {title:"rsync(1)", url:"https://man7.org/linux/man-pages/man1/rsync.1.html", tag:"official", note:"Vzdálené přenosy standardně přes ssh, volba -e (nad rámec hodiny)."}
+  ];
+
+
+/* ==========================================================================
+   VYKRESLENÍ
+   ========================================================================== */
+
+  document.getElementById("ct-label").textContent = TOPIC.ctLabel;
+  document.getElementById("h1-title").textContent = "Operační systém Linux — " + TOPIC.title;
+  document.title = TOPIC.num + " " + TOPIC.title + " · Operační systém Linux";
+  document.getElementById("foot-num").textContent = "Kapitola " + TOPIC.num;
+
+  var chipRow = document.getElementById("chip-row");
+  chipRow.innerHTML =
+    '<span class="chip"><span class="dot"></span>Kapitola ' + TOPIC.num + '</span>' +
+    '<span class="chip">' + TOPIC.hours + '</span>' +
+    '<span class="chip">Engage → Investigate → Act → Evaluate</span>';
+
+  // subnav (6 sekcí — vč. Hodnocení)
+  var SECTIONS = [
+    {id:"vyzva", num:"01", label:"Výzva"},
+    {id:"zkoumani", num:"02", label:"Zkoumání"},
+    {id:"reseni", num:"03", label:"Řešení"},
+    {id:"hodnoceni", num:"04", label:"Hodnocení"},
+    {id:"reflexe", num:"05", label:"Reflexe"},
+    {id:"zdroje", num:"06", label:"Zdroje"}
+  ];
+  var subnav = document.getElementById("subnav");
+  SECTIONS.forEach(function(s){
+    var a = document.createElement("a");
+    a.href = "#" + s.id;
+    a.dataset.target = s.id;
+    a.innerHTML = '<span class="num">'+s.num+'</span>'+s.label;
+    subnav.appendChild(a);
+  });
+
+  // engage card
+  var eCard = document.getElementById("engage-card");
+  eCard.innerHTML =
+    '<div class="row"><span class="label">Big Idea</span><span class="val">'+ENGAGE.bigIdea+'</span></div>' +
+    '<div class="row"><span class="label">Essential Question</span><span class="val"><b>'+ENGAGE.eq+'</b></span></div>' +
+    '<div class="row"><span class="label">Challenge</span><span class="val">'+ENGAGE.challenge+'</span></div>';
+
+  // guiding questions
+  var gqEl = document.getElementById("gq-list");
+  INVESTIGATE.guidingQuestions.forEach(function(q){
+    var li = document.createElement("li");
+    li.textContent = q;
+    gqEl.appendChild(li);
+  });
+
+  // resources
+  var resEl = document.getElementById("resources");
+  INVESTIGATE.resources.forEach(function(r){
+    var det = document.createElement("details");
+    det.className = "cheat";
+    var tagHtml = r.tag === "official"
+      ? '<span class="src-tag official">Oficiální</span>'
+      : '<span class="src-tag doc">Materiál školy</span>';
+    det.innerHTML =
+      '<summary>'+r.title+tagHtml+'</summary>' +
+      '<div class="cheat-body"><ul>' + r.items.map(function(i){return '<li>'+i+'</li>';}).join("") + '</ul></div>';
+    resEl.appendChild(det);
+  });
+
+  // quiz
+  var quizBody = document.getElementById("quiz-body");
+  var quizProgress = document.getElementById("quiz-progress");
+  var qCorrect = 0;
+  function updateQuizProgress(){
+    quizProgress.textContent = qCorrect + " / " + QUIZ.length + " správně";
+  }
+  QUIZ.forEach(function(item, qi){
+    var qDiv = document.createElement("div");
+    qDiv.className = "q";
+    var optsHtml = item.opts.map(function(o, oi){
+      return '<button type="button" class="opt" data-qi="'+qi+'" data-oi="'+oi+'">'+o+'</button>';
+    }).join("");
+    qDiv.innerHTML =
+      '<div class="q-text">'+(qi+1)+'. '+item.q+'</div>' +
+      '<div class="opts">'+optsHtml+'</div>' +
+      '<div class="explain" id="explain-'+qi+'">'+item.explain+'</div>';
+    quizBody.appendChild(qDiv);
+  });
+  updateQuizProgress();
+
+  quizBody.addEventListener("click", function(e){
+    var btn = e.target.closest(".opt");
+    if(!btn) return;
+    var qi = +btn.dataset.qi, oi = +btn.dataset.oi;
+    var qDiv = btn.closest(".q");
+    if(qDiv.dataset.answered) return;
+    qDiv.dataset.answered = "1";
+    var buttons = qDiv.querySelectorAll(".opt");
+    buttons.forEach(function(b){ b.disabled = true; });
+    if(oi === QUIZ[qi].correct){
+      btn.classList.add("correct");
+      qCorrect++;
+    } else {
+      btn.classList.add("wrong");
+      buttons[QUIZ[qi].correct].classList.add("correct");
+    }
+    qDiv.querySelector(".explain").classList.add("show");
+    updateQuizProgress();
+  });
+
+  function wrapSolution(html){
+    // Skryje blok s Linux příkazy za rozklikávací "Zobrazit řešení" — student má úkol
+    // nejdřív zkusit vyřešit sám, příkazy slouží jen ke kontrole/nápovědě.
+    if(!html) return "";
+    return '<details class="solution"><summary>Zobrazit řešení</summary><div class="solution-body">'+html+'</div></details>';
+  }
+
+  // ACT phases
+  var actEl = document.getElementById("act-phases");
+  ACT.forEach(function(phase){
+    var div = document.createElement("div");
+    div.className = "act-phase";
+    var itemsHtml = phase.checklist.map(function(c, ci){
+      var id = "chk-"+phase.num+"-"+ci;
+      return '<li><input type="checkbox" id="'+id+'"><label for="'+id+'">'+c+'</label></li>';
+    }).join("");
+    div.innerHTML =
+      '<div class="act-phase-head"><span class="ap-num">'+phase.num+'</span><h4>'+phase.title+'</h4><span class="ap-en">'+phase.en+'</span></div>' +
+      '<div class="act-phase-body">'+phase.body+'<ul class="checklist">'+itemsHtml+'</ul>'+wrapSolution(phase.extra)+'</div>';
+    actEl.appendChild(div);
+  });
+
+  var actBar = document.getElementById("act-bar");
+  var actLabel = document.getElementById("act-label");
+  function updateActProgress(){
+    var boxes = actEl.querySelectorAll('input[type=checkbox]');
+    var done = 0;
+    boxes.forEach(function(b){
+      var li = b.closest("li");
+      if(b.checked){ done++; li.classList.add("done"); } else { li.classList.remove("done"); }
+    });
+    var pct = boxes.length ? Math.round(done/boxes.length*100) : 0;
+    actBar.style.width = pct + "%";
+    actLabel.textContent = done + " / " + boxes.length + " kroků hotovo";
+  }
+  actEl.addEventListener("change", function(e){
+    if(e.target.type === "checkbox") updateActProgress();
+  });
+  updateActProgress();
+
+  document.getElementById("artifact-text").textContent = ARTIFACT_TEXT;
+
+  // hodnocení — sebehodnocení checklist
+  var evalEl = document.getElementById("eval-checklist");
+  var evalBar = document.getElementById("eval-bar");
+  var evalLabel = document.getElementById("eval-label");
+  function updateEvalProgress(){
+    var boxes = evalEl.querySelectorAll('input[type=checkbox]');
+    var done = 0;
+    boxes.forEach(function(b){
+      var li = b.closest("li");
+      if(b.checked){ done++; li.classList.add("done"); } else { li.classList.remove("done"); }
+    });
+    var pct = boxes.length ? Math.round(done/boxes.length*100) : 0;
+    evalBar.style.width = pct + "%";
+    evalLabel.textContent = done + " / " + boxes.length + " zvládnuto";
+  }
+  evalEl.addEventListener("change", function(e){
+    if(e.target.type === "checkbox") updateEvalProgress();
+  });
+  updateEvalProgress();
+
+  // reflect
+  var refEl = document.getElementById("reflect-grid");
+  REFLECT.forEach(function(q, i){
+    var div = document.createElement("div");
+    div.className = "reflect-q";
+    div.innerHTML = '<p class="rq-text">'+(i+1)+'. '+q+'</p><textarea placeholder="Vaše odpověď…"></textarea>';
+    refEl.appendChild(div);
+  });
+
+  // sources
+  var srcBody = document.getElementById("src-body");
+  SOURCES.forEach(function(s){
+    var tr = document.createElement("tr");
+    var tagHtml = s.tag === "official"
+      ? '<span class="src-tag official">Oficiální</span>'
+      : '<span class="src-tag doc">Materiál školy</span>';
+    tr.innerHTML =
+      '<td><a href="'+s.url+'" target="_blank" rel="noopener">'+s.title+'</a></td>' +
+      '<td>'+tagHtml+'</td>' +
+      '<td>'+s.note+'</td>';
+    srcBody.appendChild(tr);
+  });
+
+  // scrollspy
+  var navLinks = subnav.querySelectorAll("a");
+  var sectionEls = SECTIONS.map(function(s){ return document.getElementById(s.id); });
+  function setActive(id){
+    navLinks.forEach(function(a){ a.classList.toggle("active", a.dataset.target === id); });
+  }
+  if("IntersectionObserver" in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if(entry.isIntersecting){ setActive(entry.target.id); }
+      });
+    }, {rootMargin: "-45% 0px -50% 0px", threshold: 0});
+    sectionEls.forEach(function(el){ if(el) io.observe(el); });
+  }
+  setActive("vyzva");
+
+  // Tlačítka „Zastavit animaci“ — SMIL animace v SVG (pauseAnimations/unpauseAnimations).
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelectorAll(".svg-figure").forEach(function(fig){
+    var svg = fig.querySelector("svg"), btn = fig.querySelector(".anim-toggle");
+    if(!svg || !btn || !svg.pauseAnimations) { if(btn) btn.style.display = "none"; return; }
+    function set(paused){
+      if(paused){ svg.pauseAnimations(); btn.textContent = "▶ Spustit animaci"; }
+      else { svg.unpauseAnimations(); btn.textContent = "⏸ Zastavit animaci"; }
+      btn.setAttribute("aria-pressed", paused ? "true" : "false");
+    }
+    btn.addEventListener("click", function(){ set(!svg.animationsPaused()); });
+    if(reduce) set(true);
+  });
+
+})();
+</script>
+<script src="../assets/tuxik-agent.js" defer></script>
+</body>
+</html>
