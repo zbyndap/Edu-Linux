@@ -194,6 +194,17 @@ details.cheat[open] summary::before{content:"▾ ";}
 details.cheat .cheat-body{padding:0 1.15rem 1.05rem; font-size:.87rem; color:var(--ink-soft);}
 details.cheat ul{margin:.3rem 0 0; padding-left:1.1rem;}
 details.cheat li{margin-bottom:.4rem;}
+details.cheat.deep{background:transparent; border:none; overflow:visible; margin:-.4rem 0 1.6rem; text-align:center;}
+details.cheat.deep > summary{display:inline-block; padding:.55rem 1.2rem; border-radius:999px; background:var(--electric-tint); border:1.5px solid var(--electric-deep); color:var(--robot-deep); font-size:.88rem;}
+details.cheat.deep > summary:hover{background:var(--electric);}
+details.cheat.deep > summary:focus-visible{outline:3px solid var(--robot); outline-offset:2px;}
+details.cheat.deep[open] > summary{margin-bottom:.8rem;}
+details.cheat.deep .cheat-body{text-align:left; background:#fff; border:1px solid var(--border); border-left:5px solid var(--robot); border-radius:var(--radius); padding:1rem 1.2rem 1.1rem; font-size:.9rem; line-height:1.6;}
+details.cheat.deep h5{margin:1.15rem 0 .35rem; font-size:.95rem; color:var(--robot-deep);}
+details.cheat.deep p{margin:.35rem 0 .6rem;}
+details.cheat.deep ol{margin:.3rem 0 .6rem; padding-left:1.3rem;}
+details.cheat.deep ol li{margin-bottom:.4rem;}
+details.cheat.deep table{margin:.3rem 0 .6rem;}
 details.cheat li a{color:var(--accent-ink); font-weight:600;}
 .src-tag{display:inline-block; font-size:.68rem; font-weight:700; letter-spacing:.03em; text-transform:uppercase; padding:.12rem .45rem; border-radius:999px; margin-left:.4rem; vertical-align:middle;}
 .src-tag.official{background:var(--good-tint); color:var(--good);}
@@ -789,7 +800,7 @@ code.hl-out{display:block; word-break:break-all; font-size:.86rem; line-height:1
       <figure class="svg-figure">
 <svg viewBox="0 0 900 532" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgtlst svgtlsd">
 <title id="svgtlst">TLS 1.3 handshake zjednodušeně</title>
-<desc id="svgtlsd">Klient pošle ClientHello s podporovanými šiframi a svou částí výměny klíčů ECDHE. Server odpoví ServerHello se svou částí, od té chvíle je vše šifrované; pošle certifikát, podpis svým soukromým klíčem a Finished. Klient ověří certifikát podle podpisu certifikační autority. Obě strany odvodí stejné symetrické klíče a dál se data šifrují rychlou symetrickou šifrou AES-GCM nebo ChaCha20-Poly1305.</desc>
+<desc id="svgtlsd">Klient pošle ClientHello s podporovanými šiframi a svou částí výměny klíčů ECDHE. Server odpoví ServerHello se svou částí; obě strany odvodí handshake klíče a od té chvíle je vše šifrované. Server pošle EncryptedExtensions, certifikát, podpis svým soukromým klíčem a Finished. Klient ověří certifikát podle podpisu certifikační autority i podpis a Finished serveru. Obě strany odvodí symetrické klíče pro data a dál se data šifrují rychlou symetrickou šifrou AES-GCM nebo ChaCha20-Poly1305.</desc>
 <rect x="30" y="14" width="260" height="46" rx="12" fill="#EAF0F3" stroke="#47657D" stroke-width="2"/>
 <text x="160" y="42" text-anchor="middle" font-size="14" font-weight="700" fill="#1E2E38">Klient (prohlížeč)</text>
 <rect x="610" y="14" width="260" height="46" rx="12" fill="#EAF0F3" stroke="#2E4657" stroke-width="2.2"/>
@@ -801,20 +812,20 @@ code.hl-out{display:block; word-break:break-all; font-size:.86rem; line-height:1
 <path d="M162 121 L738 121" stroke="#47657D" stroke-width="2" fill="none"/>
 <path d="M730 116 L738 121 L730 126" stroke="#47657D" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
 <text x="450" y="158" text-anchor="middle" font-size="11.5" font-weight="700" fill="#71801A">② ServerHello + key_share</text>
-<text x="450" y="175" text-anchor="middle" font-size="10.5" fill="#54666F">obě strany teď spočítají stejné sdílené tajemství — dál už vše šifrovaně</text>
+<text x="450" y="175" text-anchor="middle" font-size="10.5" fill="#54666F">obě strany spočítají sdílené tajemství → handshake klíče (HKDF), dál vše šifrovaně</text>
 <path d="M162 187 L738 187" stroke="#71801A" stroke-width="2" fill="none"/>
 <path d="M170 182 L162 187 L170 192" stroke="#71801A" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
-<text x="450" y="224" text-anchor="middle" font-size="11.5" font-weight="700" fill="#71801A">③ Certifikát + CertificateVerify + Finished</text>
+<text x="450" y="224" text-anchor="middle" font-size="11.5" font-weight="700" fill="#71801A">③ EncryptedExtensions + Certifikát + CertificateVerify + Finished</text>
 <text x="450" y="241" text-anchor="middle" font-size="10.5" fill="#54666F">certifikát serveru (podepsaný CA) a podpis soukromým klíčem serveru</text>
 <path d="M162 253 L738 253" stroke="#71801A" stroke-width="2" fill="none"/>
 <path d="M170 248 L162 253 L170 258" stroke="#71801A" stroke-width="2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
 <rect x="20" y="284" width="300" height="72" rx="12" fill="#FAFBE6" stroke="#71801A" stroke-width="1.6"/>
 <text x="170.0" y="302" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1E2E38">④ Klient ověří certifikát</text>
 <text x="170.0" y="320" text-anchor="middle" font-size="10.5" fill="#54666F">podpis CA (asymetrie) · jméno · platnost</text>
-<text x="170.0" y="338" text-anchor="middle" font-size="10.5" fill="#54666F">otisk certifikátu = hash SHA-256</text>
+<text x="170.0" y="338" text-anchor="middle" font-size="10.5" fill="#54666F">+ podpis CertificateVerify a Finished serveru</text>
 <rect x="70" y="378" width="760" height="54" rx="12" fill="#FAFBE6" stroke="#71801A" stroke-width="1.6"/>
-<text x="450.0" y="396" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1E2E38">⑤ Obě strany odvodí stejné symetrické klíče</text>
-<text x="450.0" y="414" text-anchor="middle" font-size="10.5" fill="#54666F">funkce HKDF nad hashem (SHA-256 / SHA-384) celého handshaku</text>
+<text x="450.0" y="396" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1E2E38">⑤ Obě strany odvodí symetrické klíče pro data</text>
+<text x="450.0" y="414" text-anchor="middle" font-size="10.5" fill="#54666F">HKDF ze sdíleného tajemství + hash celého handshaku (SHA-256 / SHA-384)</text>
 <text x="450" y="460" text-anchor="middle" font-size="11.5" font-weight="700" fill="#2E4657">⑥ Finished klienta → šifrovaná data HTTP</text>
 <text x="450" y="477" text-anchor="middle" font-size="10.5" fill="#54666F">symetricky: AES-GCM nebo ChaCha20-Poly1305 (rychlé, s kontrolou integrity)</text>
 <path d="M162 489 L738 489" stroke="#2E4657" stroke-width="2" fill="none"/>
@@ -831,6 +842,84 @@ code.hl-out{display:block; word-break:break-all; font-size:.86rem; line-height:1
         <figcaption>Obr. 5 — TLS 1.3: výměna klíčů ECDHE (asymetrie), certifikát a podpis serveru (asymetrie + hash), pak data přes AES-GCM / ChaCha20 (symetricky).</figcaption>
         <button type="button" class="anim-toggle" aria-pressed="false">⏸ Zastavit animaci</button>
       </figure>
+
+      <details class="cheat deep">
+        <summary>Vysvětlit podrobně TLS 1.3</summary>
+        <div class="cheat-body">
+          <p><b>Výchozí situace.</b> Prohlížeč a server se nikdy neviděly a síť mezi nimi může kdokoli odposlouchávat. Během jediné výměny zpráv tam a zpět (1-RTT) musí: <b>1)</b> dohodnout se na tajném klíči, aniž by ho poslaly po síti, <b>2)</b> ověřit, že server je opravdu ten, za koho se vydává, <b>3)</b> zajistit, že nikdo nezměnil žádnou zprávu handshaku.</p>
+
+          <h5>① ClientHello — klient → server (nešifrovaně)</h5>
+          <p>Klient pošle nabídku toho, co umí:</p>
+          <ul>
+            <li><b>supported_versions</b> — „umím TLS 1.3“ (případně i 1.2),</li>
+            <li><b>cipher_suites</b> — symetrická šifra + hash, např. <code>TLS_AES_128_GCM_SHA256</code>, <code>TLS_AES_256_GCM_SHA384</code>, <code>TLS_CHACHA20_POLY1305_SHA256</code>,</li>
+            <li><b>supported_groups</b> — algoritmy pro výměnu klíčů (X25519, P-256, dnes i hybridní X25519MLKEM768),</li>
+            <li><b>signature_algorithms</b> — podpisy, které klient umí ověřit (ECDSA, RSA-PSS, Ed25519),</li>
+            <li><b>server_name (SNI)</b> — jméno webu, např. <code>www.seznam.cz</code> (na jedné IP adrese může běžet mnoho webů),</li>
+            <li><b>random</b> — 32 náhodných bajtů,</li>
+            <li><b>key_share</b> — to nejdůležitější: <b>veřejná část ECDHE klienta</b>.</li>
+          </ul>
+          <p>Klient si vygeneruje náhodné tajné číslo <i>a</i> (soukromý klíč jen pro toto jedno spojení) a spočítá z něj veřejnou hodnotu <i>A = a·G</i>, kde <i>G</i> je dohodnutý bod na eliptické křivce. Pošle jen <i>A</i>. Z <i>A</i> nelze <i>a</i> zpětně spočítat. Klient key_share posílá hned v první zprávě, a proto TLS 1.3 stačí jedna výměna tam a zpět (TLS 1.2 potřebovalo dvě).</p>
+
+          <h5>② ServerHello + key_share — server → klient</h5>
+          <p>Server vybere z nabídky jednu verzi, jednu šifrovou sadu a jednu skupinu. Pak vygeneruje své tajné <i>b</i> a pošle veřejné <i>B = b·G</i>. Teď proběhne výměna <b>Diffie-Hellman</b>:</p>
+          <ul>
+            <li>klient spočítá <i>a·B = a·b·G</i>, server spočítá <i>b·A = b·a·G</i>,</li>
+            <li><b>oba mají stejné sdílené tajemství</b>, které nikdy neputovalo po síti,</li>
+            <li>Eva viděla <i>A</i> i <i>B</i>, ale bez <i>a</i> nebo <i>b</i> tajemství nespočítá.</li>
+          </ul>
+          <p>Z tajemství obě strany ihned odvodí <b>handshake klíče</b>. Proto je vše od kroku ③ <b>šifrované</b> a útočník na rozdíl od TLS 1.2 neuvidí ani certifikát serveru. <b>Dopředná bezpečnost (forward secrecy):</b> čísla <i>a</i> a <i>b</i> se po spojení zahodí. I kdyby útočník za rok ukradl soukromý klíč serveru, dříve nahranou komunikaci nerozšifruje, protože tím klíčem se data nešifrovala.</p>
+
+          <h5>③ EncryptedExtensions, Certificate, CertificateVerify, Finished — server → klient (šifrovaně)</h5>
+          <p>Klient teď má sdílené tajemství, ale <b>neví, s kým ho sdílí</b>. Mohl by to být útočník uprostřed (man-in-the-middle), který si s ním udělal vlastní Diffie-Hellman. Proto server pošle:</p>
+          <ul>
+            <li><b>EncryptedExtensions</b> — zbylá nastavení, např. ALPN (dohoda na HTTP/2 nebo HTTP/1.1),</li>
+            <li><b>Certificate</b> — certifikát serveru a obvykle i mezilehlé certifikáty CA. Certifikát obsahuje jméno webu, dobu platnosti, <b>veřejný klíč serveru</b> a <b>podpis certifikační autority (CA)</b>,</li>
+            <li><b>CertificateVerify</b> — server spočítá <b>hash celého dosavadního handshaku</b> (všech zpráv od ClientHello) a <b>podepíše ho svým soukromým klíčem</b>. Tím dokazuje: „vlastním soukromý klíč k tomuto certifikátu a podepisuji právě tuto konverzaci, včetně tvého key_share.“ Útočník tento podpis nevyrobí,</li>
+            <li><b>Finished</b> — HMAC (hash s klíčem) přes celý handshake. Potvrzuje, že nikdo nezměnil ani jednu zprávu. Kdyby útočník třeba z ClientHello vyškrtl silné šifry, hash by nesouhlasil.</li>
+          </ul>
+
+          <h5>④ Klient ověří certifikát a podpis serveru</h5>
+          <ol>
+            <li><b>Řetěz důvěry:</b> certifikát serveru podepsala mezilehlá CA, tu kořenová CA, a kořenová CA je v úložišti důvěryhodných certifikátů (v Debianu balík <code>ca-certificates</code>, adresář <code>/etc/ssl/certs</code>). Každý podpis se ověří veřejným klíčem nadřazené CA. Podpis CA se počítá z <b>hashe obsahu certifikátu</b>.</li>
+            <li><b>Jméno:</b> pole Subject Alternative Name musí obsahovat <code>www.seznam.cz</code>.</li>
+            <li><b>Platnost:</b> dnešní datum leží mezi <i>not before</i> a <i>not after</i>.</li>
+            <li><b>Odvolání:</b> certifikát nesmí být zneplatněný (např. kontrola přes OCSP).</li>
+            <li><b>CertificateVerify:</b> podpis z kroku ③ se ověří <b>veřejným klíčem z certifikátu</b>.</li>
+            <li><b>Finished</b> serveru musí sedět.</li>
+          </ol>
+          <p>Teprve když vše projde, ví klient, že sdílené tajemství má opravdu se serverem <code>www.seznam.cz</code>. Pokud cokoli selže, prohlížeč ukáže varování „Vaše připojení není soukromé“. <b>Otisk (fingerprint) certifikátu</b> klient při ověřování nepoužívá. Slouží člověku k ručnímu porovnání, jako ve fázi 3 v části Řešení.</p>
+
+          <h5>⑤ Odvození symetrických klíčů (HKDF)</h5>
+          <p>Sdílené tajemství se jako klíč přímo nepoužívá. Prochází funkcí <b>HKDF</b> postavenou na hashi zvolené sady (SHA-256 nebo SHA-384) a do výpočtu vstupuje i <b>hash celého handshaku</b>. Postupně tak vznikne:</p>
+          <ul>
+            <li><b>handshake klíče</b> — hned po kroku ② (proto je krok ③ už šifrovaný),</li>
+            <li><b>klíče pro aplikační data</b> — po Finished serveru, zvlášť pro směr klient → server a server → klient,</li>
+            <li>tajemství pro pozdější rychlé obnovení spojení (session resumption).</li>
+          </ul>
+          <p>Každý směr má vlastní klíč, takže zprávu z jednoho směru nelze podstrčit do druhého.</p>
+
+          <h5>⑥ Finished klienta → šifrovaná data HTTP</h5>
+          <p>Klient pošle svůj <b>Finished</b> (HMAC přes handshake). Od té chvíle tečou HTTP požadavky a odpovědi šifrované <b>symetricky</b>: <b>AES-GCM</b> (rychlé díky hardwarové podpoře v procesoru, AES-NI) nebo <b>ChaCha20-Poly1305</b> (rychlé i bez ní, typicky mobily). Obě jsou <b>AEAD</b> šifry: data šifrují a ke každému záznamu přidají ověřovací značku, takže se pozměněný paket odhalí a zahodí.</p>
+
+          <h5>Kdo dělá co</h5>
+          <div style="overflow-x:auto;">
+            <table class="src-table">
+              <thead><tr><th>Úkol</th><th>Nástroj</th><th>Krok</th></tr></thead>
+              <tbody>
+                <tr><td>dohoda na klíči</td><td>asymetrie (ECDHE — X25519, ML-KEM)</td><td>① ②</td></tr>
+                <tr><td>identita serveru</td><td>asymetrie (podpis CA, CertificateVerify)</td><td>③ ④</td></tr>
+                <tr><td>neporušenost handshaku</td><td>hash (hash handshaku, HMAC ve Finished)</td><td>③ ⑥</td></tr>
+                <tr><td>odvození klíčů</td><td>hash (HKDF)</td><td>② ⑤</td></tr>
+                <tr><td>šifrování dat</td><td>symetrická šifra AEAD (AES-GCM, ChaCha20-Poly1305)</td><td>⑥</td></tr>
+              </tbody>
+            </table>
+          </div>
+
+          <h5>Vyzkoušejte si to naživo</h5>
+          <p>Příkaz <code>openssl s_client -connect www.seznam.cz:443 -servername www.seznam.cz -tls1_3 -msg &lt;/dev/null</code> vypíše jednotlivé zprávy handshaku v tomto pořadí: ClientHello, ServerHello, EncryptedExtensions, Certificate, CertificateVerify, Finished. Na konci výstupu je zvolená šifrová sada (např. <code>TLS_AES_256_GCM_SHA384</code>) a skupina pro výměnu klíčů (např. <code>X25519MLKEM768</code> nebo <code>X25519</code>).</p>
+        </div>
+      </details>
 
       <h4>SSH — co se děje při <code>ssh uzivatel@server</code></h4>
       <figure class="svg-figure">
@@ -893,7 +982,7 @@ code.hl-out{display:block; word-break:break-all; font-size:.86rem; line-height:1
             <tr><td><b>Kdo ručí za server</b></td><td><b>certifikát</b> podepsaný certifikační autoritou (CA), kterou zná prohlížeč</td><td><b>otisk hostitelského klíče</b> — při prvním připojení ho ověří uživatel, pak je uložen v <code>~/.ssh/known_hosts</code></td></tr>
             <tr><td><b>Podpis</b> (asym. + hash)</td><td>server podepíše handshake klíčem k certifikátu (RSA / ECDSA / Ed25519)</td><td>server podepíše výměnu klíčů hostitelským klíčem (<code>/etc/ssh/ssh_host_*_key</code>)</td></tr>
             <tr><td><b>Šifrování dat</b> (sym.)</td><td>AES-128/256-GCM, ChaCha20-Poly1305</td><td>chacha20-poly1305, aes128/256-gcm, aes-ctr</td></tr>
-            <tr><td><b>Hash</b></td><td>odvození klíčů (HKDF se SHA-256/384), otisk certifikátu</td><td>hash výměny klíčů, otisky klíčů <code>SHA256:…</code>, integrita (HMAC-SHA2 / AEAD)</td></tr>
+            <tr><td><b>Hash</b></td><td>odvození klíčů (HKDF se SHA-256/384), hash handshaku v CertificateVerify a Finished, podpis CA nad hashem certifikátu</td><td>hash výměny klíčů, otisky klíčů <code>SHA256:…</code>, integrita (HMAC-SHA2 / AEAD)</td></tr>
             <tr><td><b>Ověření klienta</b></td><td>obvykle až heslem ve webové aplikaci (volitelně klientský certifikát)</td><td>heslo, nebo <b>pár klíčů uživatele</b> — veřejný klíč v <code>~/.ssh/authorized_keys</code> na serveru</td></tr>
             <tr><td><b>Nástroje v Debianu</b></td><td><code>openssl s_client</code>, <code>openssl x509</code></td><td><code>ssh</code>, <code>ssh-keygen</code>, <code>ssh -Q</code></td></tr>
           </tbody>
