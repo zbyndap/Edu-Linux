@@ -215,6 +215,7 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3rem; padding-top
       cpu:'<rect x="7" y="7" width="10" height="10" rx="1.5"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M7 3v2M17 3v2M7 19v2M17 19v2M3 7h2M3 17h2M19 7h2M19 17h2"/>',
       globe:'<circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.6 2.4 4 5.6 4 9s-1.4 6.6-4 9c-2.6-2.4-4-5.6-4-9s1.4-6.6 4-9Z"/>',
       tag:'<path d="M12.6 3.4 20 10.8a2 2 0 0 1 0 2.8l-6.4 6.4a2 2 0 0 1-2.8 0L3.4 12.6V4a.6.6 0 0 1 .6-.6Z"/><circle cx="8.4" cy="8.4" r="1.4"/>',
+      transfer:'<path d="M4 8h14M14 4l4 4-4 4"/><path d="M20 16H6M10 12l-4 4 4 4"/>',
       folder:'<path d="M4 8.3c0-1 .8-1.8 1.8-1.8h4l1.8 2h9.9c1 0 1.8.8 1.8 1.8v8.7c0 1-.8 1.8-1.8 1.8H5.8c-1 0-1.8-.8-1.8-1.8Z"/>',
       lock:'<rect x="5" y="11" width="14" height="9" rx="2"/><path d="M8 11V8a4 4 0 0 1 8 0v3"/>',
       key:'<circle cx="8" cy="15" r="4"/><path d="M10.8 12.2 20 3M16.5 6.5l2.5 2.5M14 9l2 2"/>',
@@ -245,7 +246,8 @@ footer.pagefoot{border-top:1px solid var(--border); margin-top:3rem; padding-top
     {num:"10", title:"DHCP server ISC-dhcp-server", eq:"Jak zařídit, aby každý počítač ve škole dostal adresu, bránu a DNS automaticky — a vybrané počítače přesto vždy stejnou adresu?", hours:"2 h", icon:"router", status:"ready", href:"kapitoly/10-dhcp-server-isc.html"},
     {num:"11", title:"Symetrické a asymetrické šifrování, hashovací algoritmy", eq:"Jak si dva počítače domluví tajný klíč přes odposlouchávanou síť a jak poznáme, že soubor, heslo nebo server je ten pravý?", hours:"1 h", icon:"lock", status:"ready", href:"kapitoly/11-symetricke-asymetricke-sifrovani.html"},
     {num:"12", title:"SSH server a klient", eq:"Jak se z Klienta bezpečně přihlásit na Server — a jak poznám, že se připojuji opravdu ke svému serveru?", hours:"1 h", icon:"key", status:"ready", href:"kapitoly/12-ssh-server-klient.html"},
-    {num:"13", title:"SCP a SFTP", eq:"Jak dostat soubory na Server a zpět tak, aby je nikdo cestou nepřečetl — a jak poznám, že dorazily celé a nezměněné?", hours:"1 h", icon:"folder", status:"ready", href:"kapitoly/13-scp-sftp.html"}
+    {num:"13", title:"SCP a SFTP", eq:"Jak dostat soubory na Server a zpět tak, aby je nikdo cestou nepřečetl — a jak poznám, že dorazily celé a nezměněné?", hours:"1 h", icon:"folder", status:"ready", href:"kapitoly/13-scp-sftp.html"},
+    {num:"14", title:"FTP — server vsftpd a klient", eq:"Jak provozovat FTP server tak, aby anonym jen četl a uživatel nevyšel ze svého adresáře — a jak poznám, co se stalo?", hours:"1 h", icon:"transfer", status:"ready", href:"kapitoly/14-ftp.html"}
   ];
 
   function renderTile(item, colorIndex){

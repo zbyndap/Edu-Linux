@@ -1,0 +1,1481 @@
+<!doctype html>
+<html lang="cs">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>14 FTP · Operační systém Linux</title>
+<meta name="description" content="FTP v Debianu 13 (vsftpd 3.0.5): řídicí a datové spojení, aktivní a pasivní režim, instalace a zabezpečení serveru vsftpd, klient ftp, chroot lokálních uživatelů, anonymní přístup pouze pro čtení a logování. Kapitola 14, 1 vyučovací hodina.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+/* ============================================================================
+   KAPITOLA 14 — FTP — Edu-Linux (SPŠ EI Ostrava)
+   Vychází ze sdílené šablony kapitoly/_sablona-kapitoly.html (Robot blue /
+   Electric green dle spsei_logo_manual_tisk.pdf) a strukturně z kapitoly 12 —
+   stejné HTML/CSS/vykreslovací JS (vč. SMIL animací s tlačítkem pozastavení
+   a bloku vzorových odpovědí .model-answers uvnitř „Zobrazit řešení“),
+   jen obsah (TOPIC/ENGAGE/INVESTIGATE/QUIZ/ACT/REFLECT/SOURCES) a doplňkový
+   statický obsah (tabulky + 2 SVG diagramy).
+   ========================================================================= */
+:root{
+  --bg:#FFFFFF;
+  --surface:#F2F6F8;
+  --surface-2:#E6EEF1;
+  --border:#D7E3E8;
+  --ink:#1E2E38;
+  --ink-soft:#54666F;
+  --ink-faint:#8698A1;
+
+  --robot:#47657D;
+  --robot-deep:#2E4657;
+  --robot-tint:#EAF0F3;
+  --electric:#DBF02A;
+  --electric-deep:#71801A;
+  --electric-tint:#FAFBE6;
+
+  --accent:var(--robot);
+  --accent-ink:var(--robot-deep);
+
+  --good:#3F7455;
+  --good-tint:#E7F1EA;
+  --bad:#B5453B;
+  --bad-tint:#F6E9E7;
+
+  --radius:16px;
+  --radius-lg:20px;
+  --shadow-sm:0 1px 2px rgba(30,46,56,.06), 0 3px 10px rgba(30,46,56,.05);
+  --shadow-md:0 6px 20px rgba(30,46,56,.09), 0 1px 3px rgba(30,46,56,.07);
+
+  --pattern:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='72' height='72'%3E%3Ctext x='0' y='16' font-family='monospace' font-size='14' fill='%2347657D' fill-opacity='0.09'%3E01%3C/text%3E%3Ctext x='36' y='40' font-family='monospace' font-size='14' fill='%2347657D' fill-opacity='0.09'%3E10%3C/text%3E%3Ctext x='0' y='64' font-family='monospace' font-size='14' fill='%2347657D' fill-opacity='0.09'%3E01%3C/text%3E%3C/svg%3E");
+}
+*{box-sizing:border-box;}
+html{scroll-behavior:smooth;}
+body{
+  margin:0; background:var(--bg); color:var(--ink);
+  font-family:"JetBrains Mono","Lilex","Fira Code",Consolas,"SF Mono",Menlo,monospace;
+  font-size:15.5px; line-height:1.68; -webkit-font-smoothing:antialiased;
+}
+h1,h2,h3,h4{font-weight:700; letter-spacing:-.01em; text-wrap:balance; margin:0;}
+p{margin:0 0 1em 0;}
+a{color:inherit;}
+code{font-family:inherit; background:var(--surface); border:1px solid var(--border); border-radius:5px; padding:.05rem .35rem; font-size:.92em; color:var(--robot-deep);}
+.wrap{max-width:940px; margin:0 auto; padding:0 clamp(1rem,4vw,2rem) 5rem;}
+
+/* ---------- header ---------- */
+header.top{
+  border-bottom:2px solid var(--robot); padding:1.6rem clamp(1rem,4vw,1.6rem) 1.5rem; margin:0;
+  background-color:var(--robot-tint); background-image:var(--pattern);
+}
+.top-row{display:flex; align-items:flex-start; gap:1rem; justify-content:space-between; flex-wrap:wrap;}
+.brand-lockup{display:flex; align-items:center; gap:.85rem;}
+.ei-badge{
+  flex:none; width:44px; height:44px; border-radius:12px; background:var(--electric);
+  display:flex; align-items:center; justify-content:center;
+  font-weight:700; font-size:1.3rem; color:var(--robot-deep); letter-spacing:-.03em;
+  box-shadow:var(--shadow-sm);
+}
+.brand-text .brand-name{font-size:.95rem; font-weight:700; color:var(--robot-deep);}
+.brand-text .brand-tag{font-size:.72rem; color:var(--ink-faint); letter-spacing:.02em;}
+.back-link{font-size:.83rem; color:var(--robot-deep); background:#fff; border:1px solid var(--border); border-radius:999px; padding:.4rem .85rem; box-shadow:var(--shadow-sm); text-decoration:none; white-space:nowrap;}
+.back-link:hover{border-color:var(--robot);}
+.chapter-id{margin-top:1.3rem; max-width:760px;}
+.chapter-id .ct{font-size:.75rem; letter-spacing:.09em; text-transform:uppercase; color:var(--robot);}
+.chapter-id h1{font-size:clamp(1.5rem,3.4vw,2.05rem); margin-top:.25rem; color:var(--ink);}
+.chip-row{display:flex; gap:.5rem; flex-wrap:wrap; margin-top:.9rem;}
+.chip{font-size:.76rem; font-weight:600; color:var(--robot-deep); background:#fff; border:1px solid var(--border); box-shadow:var(--shadow-sm); border-radius:999px; padding:.32rem .75rem; white-space:nowrap; display:inline-flex; align-items:center; gap:.35rem;}
+.chip .dot{width:7px; height:7px; border-radius:50%; background:var(--electric); box-shadow:0 0 0 1px var(--electric-deep) inset;}
+
+/* ---------- sticky sub-nav ---------- */
+nav.subnav{
+  position:sticky; top:0; z-index:20; background:rgba(255,255,255,.92); backdrop-filter:blur(6px);
+  border-bottom:1px solid var(--border); box-shadow:0 2px 10px rgba(30,46,56,.05);
+}
+.subnav-inner{max-width:940px; margin:0 auto; padding:.65rem clamp(1rem,4vw,2rem); display:flex; gap:.45rem; overflow-x:auto; scrollbar-width:none;}
+.subnav-inner::-webkit-scrollbar{display:none;}
+.subnav-inner a{
+  flex:none; font-family:inherit; font-size:.83rem; font-weight:600; color:var(--ink-soft);
+  text-decoration:none; padding:.5rem .95rem; border-radius:999px; border:1px solid transparent;
+  display:flex; align-items:center; gap:.45rem; transition:background .15s ease,color .15s ease,border-color .15s ease;
+}
+.subnav-inner a .num{font-size:.72rem; opacity:.8; font-variant-numeric:tabular-nums;}
+.subnav-inner a:hover{background:var(--surface); border-color:var(--border);}
+.subnav-inner a.active{background:var(--robot); color:#fff; border-color:var(--robot); box-shadow:var(--shadow-sm);}
+
+/* ---------- sections ---------- */
+section{margin:3.2rem 0; scroll-margin-top:4.2rem;}
+.eyebrow{display:inline-flex; align-items:center; gap:.4rem; font-size:.72rem; letter-spacing:.1em; text-transform:uppercase; color:var(--robot); font-weight:700; margin-bottom:.5rem;}
+.eyebrow::before{content:""; width:8px; height:8px; border-radius:2px; background:var(--electric); box-shadow:0 0 0 1px var(--robot-deep) inset;}
+.eyebrow .phase-en{color:var(--ink-faint); font-weight:600; text-transform:none; letter-spacing:0; margin-left:.15rem;}
+section > h2{font-size:1.4rem; margin-bottom:.7rem;}
+section h3{font-size:1.05rem; margin:1.7rem 0 .8rem; color:var(--robot-deep);}
+section h4{font-size:.95rem; margin:1.3rem 0 .6rem; color:var(--robot-deep);}
+.lede{color:var(--ink-soft); margin-bottom:1.2rem; max-width:700px;}
+
+/* engage card */
+.engage-card{
+  background:linear-gradient(180deg,#fff,var(--robot-tint)); border:1px solid var(--border); border-left:5px solid var(--electric);
+  border-radius:0 var(--radius-lg) var(--radius-lg) 0; padding:1.5rem 1.6rem; box-shadow:var(--shadow-sm);
+}
+.engage-card .row{display:grid; grid-template-columns:auto 1fr; gap:.15rem 1rem; align-items:baseline; margin-bottom:.9rem;}
+.engage-card .row:last-child{margin-bottom:0;}
+.engage-card .label{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; font-weight:700; color:var(--robot); white-space:nowrap; padding-top:.15rem;}
+.engage-card .val{font-size:.95rem; color:var(--ink);}
+.engage-card .val b{color:var(--accent-ink);}
+.master-strip{
+  margin-top:1.1rem; display:flex; align-items:center; gap:.6rem; font-size:.82rem; color:var(--robot-deep);
+  background:var(--electric-tint); border:1px solid var(--electric); border-radius:var(--radius); padding:.6rem .9rem;
+}
+.master-strip svg{width:18px; height:18px; flex:none; color:var(--electric-deep);}
+
+/* poznámky / callout */
+.callout{margin:1rem 0 1.4rem; font-size:.87rem; color:var(--ink-soft); background:var(--surface); border-radius:var(--radius); padding:.9rem 1.05rem; border-left:3px solid var(--electric);}
+.callout b{color:var(--ink);}
+.callout ul{margin:.6rem 0 0 1.15rem; padding:0;}
+.callout li{margin-bottom:.3rem;}
+
+/* SVG diagramy — zenovský styl, karta s bílým pozadím */
+.svg-figure{margin:1rem 0 1.6rem; border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.2rem 1.3rem 1rem;}
+.svg-figure svg{width:100%; height:auto; display:block;}
+.svg-figure figcaption{margin-top:.8rem; font-size:.82rem; color:var(--ink-faint); text-align:center;}
+.flow-dot{ animation: flowMove 2.6s ease-in-out infinite; transform-origin:center; }
+.flow-dot.rev{ animation-direction:alternate-reverse; }
+@keyframes flowMove{
+  0%{ transform:translateY(0); opacity:.95; }
+  50%{ transform:translateY(-26px); opacity:.35; }
+  100%{ transform:translateY(0); opacity:.95; }
+}
+@keyframes flowMoveDown{
+  0%{ transform:translateY(0); opacity:.95; }
+  50%{ transform:translateY(26px); opacity:.35; }
+  100%{ transform:translateY(0); opacity:.95; }
+}
+.flow-dot.down{ animation-name: flowMoveDown; }
+@keyframes flowMoveRight{
+  0%{ transform:translateX(0); opacity:.25; }
+  15%{ opacity:1; }
+  85%{ opacity:1; }
+  100%{ transform:translateX(64px); opacity:.25; }
+}
+.flow-dot.right{ animation-name: flowMoveRight; animation-duration:2.2s; animation-timing-function:ease-in-out; }
+
+@keyframes flowLongRight{
+  0%{ transform:translateX(0); opacity:.2; }
+  10%{ opacity:1; }
+  90%{ opacity:1; }
+  100%{ transform:translateX(540px); opacity:.2; }
+}
+@keyframes flowLongLeft{
+  0%{ transform:translateX(0); opacity:.2; }
+  10%{ opacity:1; }
+  90%{ opacity:1; }
+  100%{ transform:translateX(-540px); opacity:.2; }
+}
+.flow-dot.longr{ animation-name: flowLongRight; animation-duration:3.4s; animation-timing-function:ease-in-out; }
+.flow-dot.longl{ animation-name: flowLongLeft; animation-duration:3.4s; animation-timing-function:ease-in-out; animation-delay:.9s; }
+
+/* štítky rodin adres (IPv4 / IPv6) */
+.fam{display:inline-block; font-size:.68rem; font-weight:700; letter-spacing:.03em; padding:.08rem .45rem; border-radius:999px; vertical-align:middle; white-space:nowrap;}
+.fam.v4{background:var(--robot-tint); color:var(--robot-deep); border:1px solid var(--robot);}
+.fam.v6{background:var(--electric-tint); color:var(--electric-deep); border:1px solid var(--electric-deep);}
+
+/* guiding questions */
+.gq-list{list-style:none; padding:0; margin:0 0 1.2rem;}
+.gq-list li{position:relative; padding-left:1.6rem; margin-bottom:.55rem; font-size:.93rem; color:var(--ink-soft);}
+.gq-list li::before{content:"?"; position:absolute; left:0; top:-.05rem; color:#fff; background:var(--robot); width:1.1rem; height:1.1rem; border-radius:5px; font-weight:700; font-size:.68rem; display:flex; align-items:center; justify-content:center;}
+
+/* resources / cheat sheet */
+details.cheat{margin:1rem 0 1.4rem; border:1px solid var(--border); border-radius:var(--radius); background:var(--surface); overflow:hidden;}
+details.cheat summary{padding:.75rem 1.05rem; cursor:pointer; font-size:.86rem; font-weight:700; color:var(--accent-ink); list-style:none;}
+details.cheat summary::-webkit-details-marker{display:none;}
+details.cheat summary::before{content:"▸ "; color:var(--electric-deep);}
+details.cheat[open] summary::before{content:"▾ ";}
+details.cheat .cheat-body{padding:0 1.15rem 1.05rem; font-size:.87rem; color:var(--ink-soft);}
+details.cheat ul{margin:.3rem 0 0; padding-left:1.1rem;}
+details.cheat li{margin-bottom:.4rem;}
+details.cheat li a{color:var(--accent-ink); font-weight:600;}
+.src-tag{display:inline-block; font-size:.68rem; font-weight:700; letter-spacing:.03em; text-transform:uppercase; padding:.12rem .45rem; border-radius:999px; margin-left:.4rem; vertical-align:middle;}
+.src-tag.official{background:var(--good-tint); color:var(--good);}
+.src-tag.doc{background:var(--surface-2); color:var(--ink-soft);}
+
+/* tabulky sdílený vzhled */
+.src-table{width:100%; border-collapse:collapse; font-size:.87rem;}
+.src-table th{text-align:left; font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; color:var(--ink-faint); font-weight:700; padding:.5rem .6rem; border-bottom:2px solid var(--border);}
+.src-table td{padding:.65rem .6rem; border-bottom:1px solid var(--border); vertical-align:top; color:var(--ink-soft);}
+.src-table td a{color:var(--accent-ink); font-weight:600; word-break:break-word;}
+.src-table tr:last-child td{border-bottom:none;}
+.src-table td b{color:var(--ink);}
+
+/* quiz */
+.quiz-box{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.3rem 1.4rem;}
+.quiz-progress{font-size:.8rem; color:var(--ink-faint); margin-bottom:.9rem; font-variant-numeric:tabular-nums;}
+.q{border-top:1px solid var(--border); padding:1.1rem 0;}
+.q:first-of-type{border-top:none; padding-top:0;}
+.q-text{font-weight:700; margin-bottom:.7rem; font-size:.95rem;}
+.opts{display:grid; gap:.5rem;}
+.opt{
+  text-align:left; border:1px solid var(--border); background:#fff; border-radius:var(--radius);
+  padding:.62rem .9rem; font-size:.89rem; cursor:pointer; color:var(--ink); font-family:inherit;
+  transition:border-color .12s ease, background .12s ease;
+}
+.opt:hover{border-color:var(--robot); background:var(--surface);}
+.opt[disabled]{cursor:default;}
+.opt.correct{background:var(--good-tint); border-color:var(--good); color:var(--good);}
+.opt.wrong{background:var(--bad-tint); border-color:var(--bad); color:var(--bad);}
+.explain{margin-top:.6rem; font-size:.85rem; color:var(--ink-soft); background:var(--surface); border-radius:var(--radius); padding:.65rem .85rem; display:none; border-left:3px solid var(--electric);}
+.explain.show{display:block;}
+
+/* ACT: sub-phases */
+.act-phase{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); margin-bottom:1.1rem; overflow:hidden;}
+.act-phase-head{display:flex; align-items:center; gap:.7rem; padding:1rem 1.3rem; background:var(--surface); border-bottom:1px solid var(--border);}
+.act-phase-head .ap-num{flex:none; width:28px; height:28px; border-radius:8px; background:var(--robot); color:#fff; font-weight:800; font-size:.82rem; display:flex; align-items:center; justify-content:center;}
+.act-phase-head h4{font-size:.95rem; margin:0; color:var(--ink);}
+.act-phase-head .ap-en{font-size:.72rem; color:var(--ink-faint); font-weight:600;}
+.act-phase-body{padding:1.1rem 1.3rem 1.3rem; font-size:.92rem; color:var(--ink-soft);}
+.act-phase-body p{margin-bottom:.8rem;}
+
+.checklist{list-style:none; padding:0; margin:.6rem 0 0;}
+.checklist li{display:flex; align-items:flex-start; gap:.65rem; padding:.5rem 0; border-top:1px solid var(--border);}
+.checklist li:first-child{border-top:none;}
+.checklist input[type=checkbox]{margin-top:.2rem; width:16px; height:16px; accent-color:var(--robot); flex:none; cursor:pointer;}
+.checklist label{font-size:.9rem; color:var(--ink); cursor:pointer;}
+.checklist li.done label{color:var(--ink-faint); text-decoration:line-through;}
+
+.progress-row{display:flex; align-items:center; gap:1rem; margin:1rem 0 0; flex-wrap:wrap;}
+.progress-track{flex:1 1 200px; height:10px; border-radius:99px; background:var(--surface-2); overflow:hidden; min-width:140px;}
+.progress-track > span{display:block; height:100%; background:linear-gradient(90deg,var(--robot),var(--electric)); border-radius:99px; transition:width .5s ease; width:0%;}
+.progress-label{font-size:.82rem; font-weight:700; color:var(--robot-deep); white-space:nowrap; font-variant-numeric:tabular-nums;}
+
+.artifact-box{
+  margin-top:1.3rem; display:flex; align-items:flex-start; gap:.7rem; padding:1rem 1.2rem;
+  border:1px dashed var(--robot); border-radius:var(--radius-lg); background:var(--robot-tint);
+}
+.artifact-box svg{width:22px; height:22px; flex:none; color:var(--robot); margin-top:.1rem;}
+.artifact-box .at{font-size:.72rem; text-transform:uppercase; letter-spacing:.06em; font-weight:700; color:var(--robot); margin-bottom:.2rem;}
+.artifact-box .av{font-size:.9rem; color:var(--ink);}
+
+/* příkazový blok (terminál) */
+pre.cmdblock{background:var(--robot-deep); color:#EAF3F7; border-radius:var(--radius); padding:.95rem 1.1rem; font-size:.82rem; line-height:1.65; overflow-x:auto; margin:.9rem 0 0;}
+pre.cmdblock code{font-family:inherit; background:none; border:none; padding:0; color:inherit; font-size:1em;}
+pre.cmdblock .c{color:#9FD1C7;}
+
+/* Řešení skryté za tlačítkem — studenti mají nejdřív hledat sami, příkazy jsou jen pro kontrolu */
+details.solution{margin-top:.9rem; border:1px solid var(--electric-deep); border-radius:var(--radius); background:var(--electric-tint); overflow:hidden;}
+details.solution summary{padding:.7rem 1.05rem; cursor:pointer; font-size:.84rem; font-weight:700; color:var(--electric-deep); list-style:none; user-select:none;}
+details.solution summary::-webkit-details-marker{display:none;}
+details.solution summary::before{content:"▸"; margin-right:.4em; display:inline-block;}
+details.solution[open] summary::before{content:"▾";}
+details.solution .solution-body{padding:.15rem 1.05rem 1.05rem;}
+details.solution .solution-body pre.cmdblock{margin-top:.6rem;}
+
+/* Hodnocení — rubrika */
+.rubric-grid{display:grid; grid-template-columns:repeat(auto-fit,minmax(280px,1fr)); gap:1.1rem; margin:1.2rem 0 1.6rem;}
+.rubric-card{border:1px solid var(--border); border-radius:var(--radius-lg); background:#fff; box-shadow:var(--shadow-sm); padding:1.1rem 1.3rem;}
+.rubric-card-head{display:flex; align-items:center; justify-content:space-between; gap:.6rem; margin-bottom:.7rem; padding-bottom:.6rem; border-bottom:1px solid var(--border);}
+.rubric-card-head h4{font-size:.98rem; color:var(--robot-deep); margin:0;}
+.weight-badge{font-size:.72rem; font-weight:700; color:var(--robot-deep); background:var(--robot-tint); border:1px solid var(--border); border-radius:999px; padding:.2rem .6rem; white-space:nowrap;}
+.level-list{list-style:none; margin:0; padding:0; font-size:.86rem; color:var(--ink-soft);}
+.level-list li{padding:.45rem 0; border-top:1px solid var(--border);}
+.level-list li:first-child{border-top:none;}
+.level-list b{color:var(--ink);}
+
+/* reflect & share */
+.reflect-grid{display:grid; gap:1.3rem;}
+.reflect-q p.rq-text{font-size:.93rem; margin-bottom:.5rem; font-weight:700;}
+textarea{
+  width:100%; min-height:74px; border:1px solid var(--border); border-radius:var(--radius); padding:.7rem .9rem;
+  font-family:inherit; font-size:.87rem; color:var(--ink); resize:vertical; background:var(--surface);
+}
+textarea:focus{outline:2px solid var(--electric-deep); outline-offset:1px;}
+.share-note{margin-top:1.2rem; font-size:.83rem; color:var(--ink-soft); background:var(--surface); border-radius:var(--radius); padding:.8rem 1rem; border-left:3px solid var(--electric);}
+
+footer.pagefoot{border-top:1px solid var(--border); margin-top:3.2rem; padding-top:1.2rem; font-size:.8rem; color:var(--ink-faint); display:flex; justify-content:space-between; flex-wrap:wrap; gap:.5rem;}
+
+@media (max-width:600px){
+  .engage-card .row{grid-template-columns:1fr;}
+}
+@media (prefers-reduced-motion:reduce){ *{animation:none!important; transition:none!important;} html{scroll-behavior:auto;} }
+
+/* ---------- KAPITOLA 12 — doplňky ---------- */
+/* tlačítko pozastavení animace pod SVG diagramem */
+.anim-toggle{display:block; margin:.6rem auto 0; font-family:inherit; font-size:.76rem; font-weight:600; color:var(--robot-deep); background:#fff; border:1px solid var(--border); border-radius:999px; padding:.3rem .85rem; cursor:pointer;}
+.anim-toggle:hover{border-color:var(--robot); background:var(--surface);}
+
+/* datové tabulky v zadání ACT */
+.data-table{margin:.3rem 0 .4rem;}
+.data-table td{padding:.45rem .6rem;}
+
+
+/* vzorové odpovědi v rozbaleném řešení */
+.model-answers{margin-top:.9rem; background:#fff; border:1px solid var(--border); border-left:3px solid var(--robot); border-radius:var(--radius); padding:.8rem 1rem;}
+.model-answers .ma-head{font-size:.72rem; text-transform:uppercase; letter-spacing:.07em; font-weight:700; color:var(--robot); margin:0 0 .4rem;}
+.model-answers dl{margin:0;}
+.model-answers dt{font-weight:700; font-size:.86rem; color:var(--ink); margin-top:.55rem;}
+.model-answers dt:first-child{margin-top:0;}
+.model-answers dd{margin:.15rem 0 0; font-size:.86rem; color:var(--ink-soft);}
+.ap-num{min-width:2rem;}
+/* doporučení k základnímu zabezpečení */
+.sec-reco{margin:.4rem 0 1.4rem; background:#fff; border:1px solid var(--border); border-left:5px solid var(--robot); border-radius:0 var(--radius-lg) var(--radius-lg) 0; box-shadow:var(--shadow-sm); padding:1rem 1.3rem;}
+.sec-reco > ol{margin:0; padding-left:1.4rem;}
+.sec-reco > ol > li{margin:.7rem 0; font-size:.92rem;}
+.sec-reco > ol > li::marker{font-weight:700; color:var(--robot);}
+.sec-reco ol[type="a"]{margin:.4rem 0 0; padding-left:1.4rem;}
+.sec-reco ol[type="a"] li{margin:.35rem 0; font-size:.86rem; color:var(--ink-soft);}
+.sec-reco ol[type="a"] li b, .sec-reco ol[type="a"] li code{color:var(--ink);}
+.reco-why{margin:.25rem 0 0; font-size:.84rem; color:var(--ink-soft);}
+.lede code, .callout code, .src-table code, .model-answers code, .sec-reco code{overflow-wrap:anywhere;}
+</style>
+</head>
+<body>
+<!-- sdílené ikony pro SVG diagramy (klíč, zámek) -->
+<!-- sdílené ikony pro SVG diagramy (klíč, zámek) -->
+<svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
+  <defs>
+    <symbol id="ico-key" viewBox="0 0 44 20"><circle cx="9" cy="10" r="6.5" fill="none" stroke="currentColor" stroke-width="3"/><path d="M15.5 10 H41 M33 10 V16 M39 10 V15" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/></symbol>
+    <symbol id="ico-lock" viewBox="0 0 24 28"><rect x="3" y="12" width="18" height="14" rx="3" fill="currentColor"/><path d="M7 12 V8 a5 5 0 0 1 10 0 V12" fill="none" stroke="currentColor" stroke-width="2.6"/></symbol>
+  </defs>
+</svg>
+<div class="wrap" style="padding-left:0;padding-right:0;">
+
+  <header class="top">
+    <div class="wrap" style="padding-bottom:0;">
+      <div class="top-row">
+        <div class="brand-lockup">
+          <div class="ei-badge">ei</div>
+          <div class="brand-text">
+            <div class="brand-name">&lt;spš ei Ostrava&gt;</div>
+            <div class="brand-tag">Střední průmyslová škola elektrotechniky a informatiky</div>
+          </div>
+        </div>
+        <a class="back-link" href="../index.html">← Rozcestník kapitol</a>
+      </div>
+      <div class="chapter-id">
+        <div class="ct" id="ct-label">Edu-Linux · Serverové služby</div>
+        <h1 id="h1-title">Operační systém Linux — SCP a SFTP</h1>
+        <div class="chip-row" id="chip-row"></div>
+      </div>
+    </div>
+  </header>
+
+  <nav class="subnav" aria-label="Části kapitoly">
+    <div class="subnav-inner" id="subnav"></div>
+  </nav>
+
+  <div class="wrap">
+
+    <!-- ENGAGE -->
+    <section id="vyzva">
+      <span class="eyebrow">Engage <span class="phase-en">· Zapojení</span></span>
+      <h2>Výzva</h2>
+      <div class="engage-card" id="engage-card"></div>
+      <div class="master-strip">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h10v5a5 5 0 0 1-10 0Z"/><path d="M7 6H4a3 3 0 0 0 3 5M17 6h3a3 3 0 0 1-3 5"/><path d="M12 14v3M9 21h6M10 17h4v2a1 1 0 0 1-1 1h-2a1 1 0 0 1-1-1Z"/></svg>
+        <span id="master-note">Kapitola 13 přenášela soubory bezpečně uvnitř SSH. Dnes poznáte původní protokol FTP: server <code>vsftpd</code> na Serveru, klient <code>ftp</code> na Klientovi a dvě spojení, která FTP používá. Ověříte, proč se nešifrované FTP dnes nahrazuje, a jak ho — když ho někde potkáte — aspoň základně zabezpečit.</span>
+      </div>
+    </section>
+
+
+    <!-- INVESTIGATE -->
+    <section id="zkoumani">
+      <span class="eyebrow">Investigate <span class="phase-en">· Zkoumání</span></span>
+      <h2>FTP — protokol, server vsftpd a klient ftp</h2>
+      <p class="lede">V kapitole 13 jste přenášeli soubory uvnitř SSH. Dnes poznáte <b>původní protokol FTP</b> (RFC 959, rok 1985). Potkáte ho u starších serverů, tiskáren, kamer a při aktualizacích firmwaru. Má <b>dvě spojení</b>, dva způsoby jejich navázání a <b>žádné šifrování</b>. Na Serveru Školy X ho zprovozníte démonem <code>vsftpd</code> (Very Secure FTP Daemon), omezíte ho na čtení a ověříte z Klienta, co smí lokální a co anonymní uživatel.</p>
+
+      <h3>Badatelské otázky</h3>
+      <ul class="gq-list" id="gq-list"></ul>
+
+      <!-- ===================== A — DVĚ SPOJENÍ, DVA REŽIMY ===================== -->
+      <h3>A · Dvě spojení a dva režimy: aktivní × pasivní</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Klient nejdřív otevře <b>řídicí spojení</b> na portu <code>21</code>: tudy putují příkazy (<code>USER</code>, <code>PASS</code>, <code>LIST</code>, <code>RETR</code>…) a odpovědi s třímístným kódem. Soubory a výpisy adresářů ale jdou <b>druhým, datovým spojením</b>. <b>Kdo ho otevře</b>, určuje režim.</p>
+      <figure class="svg-figure">
+<svg viewBox="0 0 900 470" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgapt svgapd">
+<title id="svgapt">Aktivní a pasivní režim FTP</title>
+<desc id="svgapd">Nahoře aktivní režim: klient otevře řídicí spojení na port 21 serveru, příkazem PORT nebo EPRT oznámí serveru svůj port N a server z portu 20 otevře datové spojení na klienta. Dole pasivní režim: klient otevře řídicí spojení na port 21, příkazem PASV nebo EPSV požádá server o datový port, server odpoví číslem portu P a klient otevře datové spojení na server na port P.</desc>
+<text x="450" y="18" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">Dvě spojení: řídicí vždy otevírá klient — datové otevírá server (aktivní) nebo klient (pasivní)</text>
+
+<!-- ===== AKTIVNÍ ===== -->
+<rect x="10" y="32" width="880" height="190" rx="14" fill="#FFFFFF" stroke="#D7E3E8" stroke-width="1.6"/>
+<text x="450" y="54" text-anchor="middle" font-size="12" font-weight="700" fill="#B5453B">AKTIVNÍ režim — příkaz PORT / EPRT</text>
+<rect x="24" y="68" width="170" height="140" rx="12" fill="#EAF0F3" stroke="#47657D" stroke-width="2"/>
+<text x="109" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#1E2E38">Klient</text>
+<text x="109" y="112" text-anchor="middle" font-size="10.5" fill="#54666F">192.168.1.2</text>
+<text x="109" y="170" text-anchor="middle" font-size="10" fill="#54666F">port N = jeho volba</text>
+<rect x="706" y="68" width="170" height="140" rx="12" fill="#EAF0F3" stroke="#47657D" stroke-width="2"/>
+<text x="791" y="94" text-anchor="middle" font-size="13" font-weight="700" fill="#1E2E38">Server</text>
+<text x="791" y="112" text-anchor="middle" font-size="10.5" fill="#54666F">192.168.1.1 · vsftpd</text>
+<text x="791" y="170" text-anchor="middle" font-size="10" fill="#54666F">porty 21 a 20</text>
+
+<text x="450" y="96" text-anchor="middle" font-size="10.5" fill="#1E2E38">① řídicí spojení · klient → server:21 · USER, PASS</text>
+<path d="M200 104 L700 104" stroke="#47657D" stroke-width="2.2" fill="none"/>
+<path d="M692 99 L700 104 L692 109" stroke="#47657D" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+
+<text x="450" y="138" text-anchor="middle" font-size="10.5" fill="#1E2E38">② PORT / EPRT: klient oznámí serveru svůj port N</text>
+<path d="M200 146 L700 146" stroke="#47657D" stroke-width="1.6" fill="none"/>
+<path d="M692 141 L700 146 L692 151" stroke="#47657D" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+
+<text x="450" y="180" text-anchor="middle" font-size="10.5" fill="#1E2E38">③ datové spojení · server:20 → klient:N · soubor, výpis</text>
+<path d="M700 188 L200 188" stroke="#71801A" stroke-width="2.2" stroke-dasharray="7 5" fill="none"/>
+<path d="M208 183 L200 188 L208 193" stroke="#71801A" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="450" y="212" text-anchor="middle" font-size="10" fill="#54666F">spojení otevírá SERVER — firewall nebo NAT u klienta ho obvykle zahodí</text>
+
+<!-- ===== PASIVNÍ ===== -->
+<rect x="10" y="236" width="880" height="190" rx="14" fill="#FFFFFF" stroke="#D7E3E8" stroke-width="1.6"/>
+<text x="450" y="258" text-anchor="middle" font-size="12" font-weight="700" fill="#47657D">PASIVNÍ režim — příkaz PASV / EPSV</text>
+<rect x="24" y="272" width="170" height="140" rx="12" fill="#EAF0F3" stroke="#47657D" stroke-width="2"/>
+<text x="109" y="298" text-anchor="middle" font-size="13" font-weight="700" fill="#1E2E38">Klient</text>
+<text x="109" y="316" text-anchor="middle" font-size="10.5" fill="#54666F">192.168.1.2</text>
+<text x="109" y="374" text-anchor="middle" font-size="10" fill="#54666F">jen odchozí spojení</text>
+<rect x="706" y="272" width="170" height="140" rx="12" fill="#EAF0F3" stroke="#47657D" stroke-width="2"/>
+<text x="791" y="298" text-anchor="middle" font-size="13" font-weight="700" fill="#1E2E38">Server</text>
+<text x="791" y="316" text-anchor="middle" font-size="10.5" fill="#54666F">192.168.1.1 · vsftpd</text>
+<text x="791" y="374" text-anchor="middle" font-size="10" fill="#54666F">port 21 a port P</text>
+
+<text x="450" y="300" text-anchor="middle" font-size="10.5" fill="#1E2E38">① řídicí spojení · klient → server:21 · USER, PASS</text>
+<path d="M200 308 L700 308" stroke="#47657D" stroke-width="2.2" fill="none"/>
+<path d="M692 303 L700 308 L692 313" stroke="#47657D" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+
+<text x="450" y="342" text-anchor="middle" font-size="10.5" fill="#1E2E38">② PASV / EPSV: server odpoví, na kterém portu P čeká</text>
+<path d="M700 350 L200 350" stroke="#47657D" stroke-width="1.6" fill="none"/>
+<path d="M208 345 L200 350 L208 355" stroke="#47657D" stroke-width="1.6" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+
+<text x="450" y="384" text-anchor="middle" font-size="10.5" fill="#1E2E38">③ datové spojení · klient → server:P · soubor, výpis</text>
+<path d="M200 392 L700 392" stroke="#71801A" stroke-width="2.2" stroke-dasharray="7 5" fill="none"/>
+<path d="M692 387 L700 392 L692 397" stroke="#71801A" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="450" y="416" text-anchor="middle" font-size="10" fill="#54666F">obě spojení otevírá KLIENT — firewall serveru musí propustit port 21 i port P</text>
+
+<rect x="170" y="446" width="14" height="10" rx="3" fill="#47657D"/>
+<text x="192" y="455" font-size="10.5" fill="#1E2E38"><tspan font-weight="700">řídicí</tspan> spojení (TCP 21)</text>
+<rect x="470" y="446" width="14" height="10" rx="3" fill="#71801A"/>
+<text x="492" y="455" font-size="10.5" fill="#1E2E38"><tspan font-weight="700">datové</tspan> spojení (přenos souboru)</text>
+
+<circle r="5" fill="#47657D" opacity="0"><animateMotion dur="5s" repeatCount="indefinite" path="M204 104 L696 104"/><animate attributeName="opacity" dur="5s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+<circle r="5" fill="#47657D" opacity="0"><animateMotion dur="5s" begin="1s" repeatCount="indefinite" path="M204 146 L696 146"/><animate attributeName="opacity" dur="5s" begin="1s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+<circle r="5" fill="#71801A" opacity="0"><animateMotion dur="5s" begin="2s" repeatCount="indefinite" path="M696 188 L204 188"/><animate attributeName="opacity" dur="5s" begin="2s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+<circle r="5" fill="#47657D" opacity="0"><animateMotion dur="5s" repeatCount="indefinite" path="M204 308 L696 308"/><animate attributeName="opacity" dur="5s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+<circle r="5" fill="#47657D" opacity="0"><animateMotion dur="5s" begin="1s" repeatCount="indefinite" path="M696 350 L204 350"/><animate attributeName="opacity" dur="5s" begin="1s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+<circle r="5" fill="#71801A" opacity="0"><animateMotion dur="5s" begin="2s" repeatCount="indefinite" path="M204 392 L696 392"/><animate attributeName="opacity" dur="5s" begin="2s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+</svg>
+        <figcaption>Obr. 1 — Řídicí spojení otevírá vždy klient. U datového spojení rozhoduje režim: v aktivním se připojí server k portu, který klient oznámil; v pasivním se klient připojí k portu, který oznámil server.</figcaption>
+        <button type="button" class="anim-toggle" aria-pressed="false">⏸ Zastavit animaci</button>
+      </figure>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Příkaz klienta</th><th>Typická odpověď serveru</th><th>Co oznamuje</th></tr></thead>
+          <tbody>
+            <tr><td><code>PORT h1,h2,h3,h4,p1,p2</code></td><td><code>200 PORT command successful.</code></td><td>klient: „připoj se na IPv4 adresu h1.h2.h3.h4, port p1·256 + p2“ (RFC 959)</td></tr>
+            <tr><td><code>PASV</code></td><td><code>227 Entering Passive Mode (h1,h2,h3,h4,p1,p2)</code></td><td>server: „čekám na této adrese a portu p1·256 + p2“ (RFC 959)</td></tr>
+            <tr><td><code>EPRT |1|adresa|port|</code></td><td><code>200 EPRT command successful.</code></td><td>náhrada <code>PORT</code> pro IPv6 a jiné sítě (RFC 2428)</td></tr>
+            <tr><td><code>EPSV</code></td><td><code>229 Entering Extended Passive Mode (|||port|)</code></td><td>náhrada <code>PASV</code>: server pošle jen port, adresa je ta z řídicího spojení (RFC 2428)</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p><b>Co z toho plyne:</b></p>
+        <ul>
+          <li><b>Klient <code>ftp</code> (tnftp) zkouší ve výchozím stavu pasivní režim</b> a teprve když ho server nezná, přejde na aktivní. Příkaz <code>passive</code> v relaci režim přepíná.</li>
+          <li><b>vsftpd umí oba režimy</b>: <code>pasv_enable</code> i <code>port_enable</code> mají výchozí hodnotu <code>YES</code>. V aktivním režimu server (při <code>connect_from_port_20=YES</code>) odchází z portu <code>20</code>.</li>
+          <li><b>Pasivní port si server vybírá sám.</b> Pro firewall se rozsah omezí volbami <code>pasv_min_port</code> a <code>pasv_max_port</code> (výchozí <code>0</code> = libovolný port). Za NAT musí server v odpovědi uvést vnější adresu — volba <code>pasv_address</code>.</li>
+          <li><b>V naší síti 192.168.1.0/24 funguje obojí,</b> pokud Server nemá firewall na příchozí spojení (kapitoly 6 a 7 nastavují jen NAT a přeposílání). Na síti s firewallem se používá hlavně pasivní režim, protože obě spojení otevírá klient.</li>
+        </ul>
+      </div>
+
+      <!-- ===================== B — KONFIGURACE VSFTPD ===================== -->
+      <h3>B · Server vsftpd — soubor <code>/etc/vsftpd.conf</code></h3>
+      <p class="lede" style="margin-bottom:.9rem;">Služba se jmenuje <code>vsftpd.service</code> a čte jeden soubor, <code>/etc/vsftpd.conf</code>. Formát je <code>volba=hodnota</code> <b>bez mezer kolem rovnítka</b>. Po každé změně se musí služba restartovat. Výchozí hodnoty v tabulce jsou z manuálové stránky <code>vsftpd.conf(5)</code> (Debian 13, vsftpd 3.0.5). Vzorový soubor, který dodává balík, některé z nich přepíše.</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Volba</th><th>Výchozí v programu</th><th>V cvičení</th><th>Co dělá</th></tr></thead>
+          <tbody>
+            <tr><td><code>listen</code> · <code>listen_ipv6</code></td><td>NO · NO</td><td>NO · YES (Debian)</td><td>vsftpd běží jako samostatný démon a naslouchá na IPv4 (<code>listen</code>) <b>nebo</b> na IPv6 (<code>listen_ipv6</code>) soketu. Obě volby se <b>vylučují</b> — nesmí být <code>YES</code> zároveň</td></tr>
+            <tr><td><code>anonymous_enable</code></td><td>NO</td><td>NO → v části C YES</td><td>povolí přihlášení jmény <code>ftp</code> a <code>anonymous</code></td></tr>
+            <tr><td><code>local_enable</code></td><td>NO</td><td>YES</td><td>bez ní se <b>nepřihlásí žádný lokální účet</b></td></tr>
+            <tr><td><code>write_enable</code></td><td>NO</td><td>NO</td><td>povolí příkazy, které mění souborový systém (nahrání, mazání, vytvoření adresáře). Při <code>NO</code> je server jen pro čtení</td></tr>
+            <tr><td><code>anon_upload_enable</code><br><code>anon_mkdir_write_enable</code><br><code>anon_other_write_enable</code></td><td>NO</td><td>NO</td><td>anonymní nahrávání, vytváření adresářů, mazání a přejmenování. Vyžadují <code>write_enable=YES</code>; poslední je podle manuálu „generally not recommended“</td></tr>
+            <tr><td><code>anon_world_readable_only</code></td><td>YES</td><td>YES</td><td>anonym smí stahovat jen soubory čitelné pro všechny (práva <code>o+r</code>)</td></tr>
+            <tr><td><code>chroot_local_user</code></td><td>NO</td><td>YES</td><td>lokální uživatel je po přihlášení zavřen v domovském adresáři (<code>chroot()</code>)</td></tr>
+            <tr><td><code>xferlog_enable</code></td><td>NO (vzorový soubor: YES)</td><td>YES</td><td>zapne protokol přihlášení a přenosů. Při <code>xferlog_std_format=NO</code> jde do souboru <code>vsftpd_log_file</code> = <code>/var/log/vsftpd.log</code></td></tr>
+            <tr><td><code>log_ftp_protocol</code></td><td>NO</td><td>NO (část D: dočasně YES)</td><td>zaprotokoluje <b>všechny příkazy a odpovědi</b> řídicího spojení; pro ladění</td></tr>
+            <tr><td><code>connect_from_port_20</code></td><td>NO (vzorový soubor: YES)</td><td>YES</td><td>v aktivním režimu server odchází z portu 20 (<code>ftp_data_port</code>)</td></tr>
+            <tr><td><code>pasv_enable</code> · <code>port_enable</code></td><td>YES · YES</td><td>YES · YES</td><td>povolí pasivní (<code>PASV</code>) a aktivní (<code>PORT</code>) způsob datového spojení</td></tr>
+            <tr><td><code>pasv_min_port</code> · <code>pasv_max_port</code> · <code>pasv_address</code></td><td>0 · 0 · —</td><td>nenastavujeme</td><td>rozsah pasivních portů pro firewall; adresa uváděná v odpovědi <code>PASV</code> (za NAT)</td></tr>
+            <tr><td><code>pam_service_name</code></td><td>vsftpd</td><td>vsftpd</td><td>soubor PAM <code>/etc/pam.d/vsftpd</code>, který rozhoduje o přijetí lokálního účtu (část C)</td></tr>
+            <tr><td><code>delay_failed_login</code> · <code>max_login_fails</code></td><td>1 · 3</td><td>beze změny</td><td>prodleva v sekundách před hlášením špatného hesla; po 3 neúspěších se relace ukončí</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p><b>Tři pasti při opisování ukázkových konfigurací.</b> První dvě jsme ověřili naživo na vsftpd 3.0.5:</p>
+        <ul>
+          <li><b><code>chroot_local_user=YES</code> a domovský adresář s právem zápisu</b> → přihlášení skončí chybou <code>500 OOPS: vsftpd: refusing to run with writable root inside chroot()</code>. Platí to <b>i při <code>write_enable=NO</code></b>, protože vsftpd kontroluje práva adresáře, ne volbu. Správné řešení: odebrat domovskému adresáři právo zápisu (<code>chmod a-w</code>) a data dát do podadresáře. Nouzová volba <code>allow_writeable_chroot=YES</code> v programu existuje, ale <b>manuálová stránka <code>vsftpd.conf(5)</code> ji nepopisuje</b>.</li>
+          <li><b>Zapisovatelný kořen anonymního uživatele</b> (domovský adresář uživatele <code>ftp</code>) způsobí totéž hlášení. Kořen anonymního FTP má vlastnit root a nikdo jiný do něj nesmí zapisovat.</li>
+          <li><b>Zadání „zakažte zápis“ × ukázky s <code>write_enable=YES</code>.</b> Vzorové soubory na webu často zápis zapínají, aby fungoval <code>put</code>. Pro server jen ke čtení musí zůstat <code>NO</code>.</li>
+        </ul>
+      </div>
+
+      <!-- ===================== C — KDO SE PŘIHLÁSÍ A KAM SE DOSTANE ===================== -->
+      <h3>C · Kdo se smí přihlásit a kam se dostane</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Existují dva druhy přihlášení. <b>Anonymní</b> (jméno <code>anonymous</code> nebo <code>ftp</code>) vsftpd vyřizuje sám: heslo je libovolné (zvykem je e-mailová adresa), vsftpd si ho jen zapíše do logu. Pracuje se systémovým účtem <code>ftp</code> a jeho domovským adresářem — v Debianu <code>/srv/ftp</code> — jako s kořenem. <b>Lokální</b> uživatele ověřuje <b>PAM</b>: pravidla jsou v <code>/etc/pam.d/vsftpd</code> (volba <code>pam_service_name</code>).</p>
+      <figure class="svg-figure">
+<svg viewBox="0 0 900 330" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="svgchrt svgchrd">
+<title id="svgchrt">Kam se uživatel po přihlášení dostane</title>
+<desc id="svgchrd">Vlevo skutečný souborový systém Serveru: adresář /srv/ftp s podadresářem pub, adresář /home/ftpuser s podadresářem files a celý souborový systém. Vpravo tři pohledy: anonymní uživatel má kořen /srv/ftp, lokální uživatel s chroot_local_user=YES má kořen /home/ftpuser, lokální uživatel bez chrootu vidí celý systém.</desc>
+<text x="450" y="20" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">Co uživatel vidí jako „/“ po přihlášení</text>
+<text x="160" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="#54666F">Skutečný souborový systém Serveru</text>
+<text x="700" y="46" text-anchor="middle" font-size="11" font-weight="700" fill="#54666F">Pohled uživatele přes FTP</text>
+
+<rect x="20" y="62" width="280" height="64" rx="12" fill="#FAFBE6" stroke="#71801A" stroke-width="2"/>
+<text x="160" y="86" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">/srv/ftp</text>
+<text x="160" y="106" text-anchor="middle" font-size="10.5" fill="#54666F">pub/test.txt · vlastník root, bez zápisu</text>
+<rect x="20" y="142" width="280" height="64" rx="12" fill="#EAF0F3" stroke="#47657D" stroke-width="2"/>
+<text x="160" y="166" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">/home/ftpuser</text>
+<text x="160" y="186" text-anchor="middle" font-size="10.5" fill="#54666F">files/a.txt · domov bez práva zápisu</text>
+<rect x="20" y="222" width="280" height="64" rx="12" fill="#F6E9E7" stroke="#B5453B" stroke-width="2"/>
+<text x="160" y="246" text-anchor="middle" font-size="12" font-weight="700" fill="#1E2E38">/ — celý systém</text>
+<text x="160" y="266" text-anchor="middle" font-size="10.5" fill="#54666F">etc, home, srv, var, usr …</text>
+
+<path d="M304 94 L516 94" stroke="#71801A" stroke-width="2.2" fill="none"/>
+<path d="M508 89 L516 94 L508 99" stroke="#71801A" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="410" y="86" text-anchor="middle" font-size="10.5" fill="#1E2E38">chroot()</text>
+<path d="M304 174 L516 174" stroke="#47657D" stroke-width="2.2" fill="none"/>
+<path d="M508 169 L516 174 L508 179" stroke="#47657D" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="410" y="166" text-anchor="middle" font-size="10.5" fill="#1E2E38">chroot()</text>
+<path d="M304 254 L516 254" stroke="#B5453B" stroke-width="2.2" stroke-dasharray="7 5" fill="none"/>
+<path d="M508 249 L516 254 L508 259" stroke="#B5453B" stroke-width="2.2" fill="none" stroke-linejoin="round" stroke-linecap="round"/>
+<text x="410" y="246" text-anchor="middle" font-size="10.5" fill="#1E2E38">bez chrootu</text>
+
+<rect x="520" y="62" width="360" height="64" rx="12" fill="#FFFFFF" stroke="#71801A" stroke-width="2"/>
+<text x="700" y="84" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1E2E38">Anonymní (anonymous, ftp)</text>
+<text x="700" y="104" text-anchor="middle" font-size="10.5" fill="#54666F">pwd → /  ·  vidí jen pub/…  ·  jen čtení</text>
+<rect x="520" y="142" width="360" height="64" rx="12" fill="#FFFFFF" stroke="#47657D" stroke-width="2"/>
+<text x="700" y="164" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1E2E38">Lokální ftpuser + chroot_local_user=YES</text>
+<text x="700" y="184" text-anchor="middle" font-size="10.5" fill="#54666F">pwd → /  ·  jeho domov je celý jeho svět</text>
+<rect x="520" y="222" width="360" height="64" rx="12" fill="#FFFFFF" stroke="#B5453B" stroke-width="2"/>
+<text x="700" y="244" text-anchor="middle" font-size="11.5" font-weight="700" fill="#1E2E38">Lokální bez chrootu (výchozí)</text>
+<text x="700" y="264" text-anchor="middle" font-size="10.5" fill="#54666F">pwd → /home/ftpuser  ·  cd / dovede kamkoli</text>
+<text x="450" y="314" text-anchor="middle" font-size="10" fill="#54666F">čtení mimo domov omezují jen práva souborů — proto se lokální uživatelé zamykají chrootem</text>
+
+<circle r="5" fill="#71801A" opacity="0"><animateMotion dur="4s" repeatCount="indefinite" path="M308 94 L512 94"/><animate attributeName="opacity" dur="4s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+<circle r="5" fill="#47657D" opacity="0"><animateMotion dur="4s" begin="0.7s" repeatCount="indefinite" path="M308 174 L512 174"/><animate attributeName="opacity" dur="4s" begin="0.7s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+<circle r="5" fill="#B5453B" opacity="0"><animateMotion dur="4s" begin="1.4s" repeatCount="indefinite" path="M308 254 L512 254"/><animate attributeName="opacity" dur="4s" begin="1.4s" repeatCount="indefinite" values="0;1;1;0" keyTimes="0;0.05;0.95;1"/></circle>
+</svg>
+        <figcaption>Obr. 2 — Chroot změní kořen, který uživatel vidí. Anonymní kořen je domovský adresář uživatele <code>ftp</code>; lokální kořen je jeho vlastní domov. Oba adresáře musí být nezapisovatelné.</figcaption>
+        <button type="button" class="anim-toggle" aria-pressed="false">⏸ Zastavit animaci</button>
+      </figure>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Co rozhoduje</th><th>Kde</th><th>Důsledek</th></tr></thead>
+          <tbody>
+            <tr><td>Anonymní přihlášení povoleno?</td><td><code>anonymous_enable</code></td><td>při <code>NO</code> server odpoví na <code>anonymous</code> i <code>ftp</code> kódem <code>530</code></td></tr>
+            <tr><td>Lokální přihlášení povoleno?</td><td><code>local_enable</code></td><td>při <code>NO</code> nejde přihlásit nikdo kromě anonyma</td></tr>
+            <tr><td>Seznam zakázaných účtů</td><td><code>/etc/ftpusers</code> (PAM modul <code>pam_listfile</code>)</td><td>seznam obsahuje <code>root</code>, <code>daemon</code>, <code>bin</code>, <code>sys</code>… — tyto účty se přes FTP nepřihlásí ani se správným heslem</td></tr>
+            <tr><td>Povolený shell účtu</td><td><code>/etc/shells</code> (PAM modul <code>pam_shells</code>)</td><td>shell účtu musí být v tomto seznamu; účet s <code>/usr/sbin/nologin</code> se přihlásí jen, když je tam uvedený</td></tr>
+            <tr><td>Heslo a platnost účtu</td><td>PAM: <code>common-auth</code>, <code>common-account</code></td><td>stejné heslo jako při přihlášení na konzoli</td></tr>
+            <tr><td>Čitelnost souboru pro anonyma</td><td><code>anon_world_readable_only=YES</code></td><td>soubor s právy <code>600</code> je ve výpisu vidět, ale <code>get</code> skončí <code>550 Failed to open file.</code></td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ===================== D — KLIENT ===================== -->
+      <h3>D · Klient <code>ftp</code> (tnftp) — příkazy v kostce</h3>
+      <p class="lede" style="margin-bottom:.9rem;">V Debianu je balík <code>ftp</code> přechodný: nainstaluje klienta <code>tnftp</code>, který se spouští příkazem <code>ftp</code>. Po připojení se zeptá na jméno a heslo (<code>-n</code> automatické přihlášení vypne) a nabídne prompt <code>ftp&gt;</code>. Odpovědi serveru se v interaktivní relaci vypisují. Příkaz <code>!příkaz</code> spustí příkaz <b>na klientu</b>.</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Příkaz na promptu <code>ftp&gt;</code></th><th>Význam</th><th>Pozn.</th></tr></thead>
+          <tbody>
+            <tr><td><b>pwd</b> · <b>cd</b> · <b>cdup</b></td><td>kde jsem na <b>serveru</b> · změň adresář · o úroveň výš</td><td>po chrootu je kořen „<code>/</code>“ domov uživatele</td></tr>
+            <tr><td><b>ls</b> · <b>dir</b></td><td>výpis vzdáleného adresáře (<code>ls</code> je synonymum <code>dir</code>)</td><td>vsftpd ve výpisu ukazuje číselné UID a GID</td></tr>
+            <tr><td><b>lcd</b> adresář · <b>!ls</b> · <b>!pwd</b></td><td>změň / vypiš <b>lokální</b> adresář na klientu</td><td><code>lcd</code> určí, kam <code>get</code> uloží soubor</td></tr>
+            <tr><td><b>get</b> soubor [místní_jméno]</td><td>stáhne soubor ze serveru</td><td>nahrazuje existující lokální soubor beze zeptání</td></tr>
+            <tr><td><b>put</b> soubor [vzdálené_jméno]</td><td>nahraje soubor na server</td><td>při <code>write_enable=NO</code> skončí <code>550 Permission denied.</code></td></tr>
+            <tr><td><b>mget</b> · <b>mput</b> · <b>prompt</b></td><td>více souborů podle masky · vypnutí dotazů u každého souboru</td><td>příkaz <code>prompt</code> vypne dotaz u každého souboru</td></tr>
+            <tr><td><b>mkdir</b> · <b>rmdir</b> · <b>delete</b> · <b>rename</b></td><td>správa adresářů a souborů na serveru</td><td>vyžadují <code>write_enable=YES</code></td></tr>
+            <tr><td><b>passive</b></td><td>přepíná pasivní ↔ aktivní režim</td><td>vypíše <code>Passive mode: on</code> nebo <code>off</code>; klient začíná v pasivním</td></tr>
+            <tr><td><b>quote</b> PŘÍKAZ</td><td>pošle serveru surový příkaz protokolu, např. <code>quote PASV</code></td><td>ukáže odpověď bez zpracování klientem</td></tr>
+            <tr><td><b>binary</b> · <b>ascii</b> · <b>hash</b></td><td>typ přenosu · textový režim · značka <code>#</code> za každý blok</td><td>výchozí je binární</td></tr>
+            <tr><td><b>user</b> jméno · <b>status</b> · <b>bye</b> / <b>quit</b></td><td>nové přihlášení · stav klienta · konec</td><td><code>user</code> se hodí po špatném hesle — nemusíte se znovu připojovat</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <!-- ===================== E — ODPOVĚDI SERVERU ===================== -->
+      <h3>E · Odpovědi serveru — co značí kódy</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Každá odpověď začíná třímístným kódem. <b>První číslice</b> říká výsledek: <code>1xx</code> předběžná, <code>2xx</code> hotovo, <code>3xx</code> pokračuj, <code>4xx</code> dočasná chyba, <code>5xx</code> trvalá chyba. Tyto odpovědi uvidíte při cvičení.</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Kód a text vsftpd</th><th>Význam</th><th>Kdy ho uvidíte</th></tr></thead>
+          <tbody>
+            <tr><td><code>220 (vsFTPd 3.0.5)</code></td><td>služba připravena (RFC 959)</td><td>hned po připojení</td></tr>
+            <tr><td><code>331 Please specify the password.</code></td><td>jméno přijato, čeká se na heslo</td><td>po <code>USER</code>, ještě před ověřením hesla</td></tr>
+            <tr><td><code>230 Login successful.</code></td><td>přihlášen</td><td>po správném hesle, i anonymním</td></tr>
+            <tr><td><code>530 Login incorrect.</code></td><td>nepřihlášen</td><td>špatné heslo, zakázaný účet (<code>root</code>), anonym při <code>anonymous_enable=NO</code></td></tr>
+            <tr><td><code>150 Here comes the directory listing.</code> · <code>226 Directory send OK.</code></td><td>otevírá se datové spojení · přenos skončil</td><td>kolem každého <code>ls</code> a <code>get</code></td></tr>
+            <tr><td><code>227 …(h1,h2,h3,h4,p1,p2)</code> · <code>229 …(|||port|)</code></td><td>pasivní režim: server uvádí port</td><td>před datovým přenosem v pasivním režimu</td></tr>
+            <tr><td><code>550 Permission denied.</code></td><td>akce odmítnuta</td><td><code>put</code> nebo <code>mkdir</code> při <code>write_enable=NO</code></td></tr>
+            <tr><td><code>550 Failed to open file.</code> · <code>550 Failed to change directory.</code></td><td>soubor nejde otevřít · adresář mimo chroot nebo bez práva</td><td>anonym stahuje soubor s právy 600 · <code>cd /etc</code></td></tr>
+            <tr><td><code>500 OOPS: …</code> · <code>421 …</code></td><td>vnitřní chyba serveru · spojení se zavřelo (hlášení 421 vypisuje při zavření spojení i klient)</td><td>chroot se zapisovatelným kořenem</td></tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="callout">
+        <p><b>Co zapisuje <code>/var/log/vsftpd.log</code>.</b> Řádky mají tvar <code>[pid] [uživatel] výsledek: Client "adresa", …</code>. Uvidíte <code>OK LOGIN</code> a <code>FAIL LOGIN</code> pro přihlášení, <code>OK DOWNLOAD</code> a <code>FAIL DOWNLOAD</code> pro stažení a řádek <code>CONNECT</code> pro každé spojení. U anonyma se zapíše i zadané „heslo“ (<code>anon password "…"</code>). Odmítnuté nahrání při <code>write_enable=NO</code> v logu žádný řádek nemá — uvidí ho jen klient v odpovědi <code>550</code>.</p>
+      </div>
+
+      <!-- ===================== F — BEZPEČNOST ===================== -->
+      <h3>F · Proč se FTP dnes nahrazuje</h3>
+      <p class="lede" style="margin-bottom:.9rem;">Řídicí i datové spojení jdou <b>čitelně</b>. Kdo je odposlechne, přečte jméno, heslo i obsah souborů. Manuál RFC 2577 popisuje další slabiny: <b>bounce attack</b> (klient příkazem <code>PORT</code> přinutí server připojit se na cizí službu), <b>hádání hesel</b> (proto <code>delay_failed_login</code> a <code>max_login_fails</code>), rizika <b>anonymního přístupu</b> a <b>krádež portu</b> (předvídatelná čísla datových portů).</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Řešení</th><th>Jak</th><th>Kdy</th></tr></thead>
+          <tbody>
+            <tr><td><b>SFTP</b> / <b>SCP</b></td><td>přenos uvnitř SSH, port 22, žádný další démon (kap. 13)</td><td>výchozí volba pro správu serveru a zálohy</td></tr>
+            <tr><td><b>FTPS</b></td><td>FTP s TLS (RFC 4217); ve vsftpd <code>ssl_enable=YES</code> a certifikát. Hesla pak jdou jen šifrovaně (<code>force_local_logins_ssl</code> má výchozí YES)</td><td>když klient umí jen FTP</td></tr>
+            <tr><td><b>Omezení nešifrovaného FTP</b></td><td>jen čtení, chroot, anonym jen veřejné soubory, <code>root</code> v <code>/etc/ftpusers</code>, firewall</td><td>veřejné soubory ke stažení, kde nejde o tajné údaje</td></tr>
+          </tbody>
+        </table>
+      </div>
+
+      <div id="resources"></div>
+
+      <h3>Rychlá kontrola porozumění</h3>
+      <div class="quiz-box">
+        <div class="quiz-progress" id="quiz-progress">0 / 0 správně</div>
+        <div id="quiz-body"></div>
+      </div>
+    </section>
+
+    <!-- ACT -->
+    <section id="reseni">
+      <span class="eyebrow">Act <span class="phase-en">· Jednání</span></span>
+      <h2>FTP na Debianu – Zadání pro žáky</h2>
+      <p class="lede">Hodina má 45 minut: zhruba <b>12 min</b> výklad s diagramy, <b>33 min</b> praktická část: <b>příprava</b> (3 min) → <b>A</b> server vsftpd (10 min) → <b>B</b> klient (8 min) → <b>C</b> anonymní FTP (9 min), 3 min rezerva. Části <b>D</b> (aktivní a pasivní režim) a <b>E</b> (otázky a úklid) jsou <b>doplněny</b> nad rámec původního zadání — stihnete je, pokud půjde práce rychle, jinak doma. Pracujete ve dvojici nebo na dvou virtuálních strojích: <b>Server</b> (192.168.1.1) a <b>Klient</b> (192.168.1.2). Po každém kroku ověřte výsledek. Položky označené <b>(doplněno)</b> v zadání původně nebyly. Časy jsou orientační.</p>
+      <div class="callout">
+        <p><b>1. Metodika a cíle hodiny</b><br>Cílem cvičení je pochopit princip FTP a rozdíl mezi aktivním a pasivním režimem, nainstalovat a základně zabezpečit server vsftpd na Debianu, nakonfigurovat FTP klienta a nastavit a otestovat anonymní FTP přístup.</p>
+        <p style="margin:.7rem 0 0;"><b>Teoretický úvod</b><br>FTP (File Transfer Protocol) slouží k přenosu souborů mezi klientem a serverem. Používá řídicí port 21 a datové porty; přenos není šifrovaný.</p>
+        <p style="margin:.7rem 0 0;"><b>Metodika práce</b><br>Cvičení provádějte ve dvojicích nebo na dvou virtuálních strojích. Po každém kroku ověřte jeho funkčnost.</p>
+      </div>
+      <div id="act-phases"></div>
+      <div class="progress-row">
+        <div class="progress-track"><span id="act-bar"></span></div>
+        <div class="progress-label" id="act-label">0 / 0 kroků hotovo</div>
+      </div>
+      <div class="artifact-box">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8.3c0-1 .8-1.8 1.8-1.8h4l1.8 2h9.9c1 0 1.8.8 1.8 1.8v8.7c0 1-.8 1.8-1.8 1.8H5.8c-1 0-1.8-.8-1.8-1.8Z"/></svg>
+        <div>
+          <div class="at">Artefakt do Master Challenge</div>
+          <div class="av" id="artifact-text"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- HODNOCENÍ -->
+    <section id="hodnoceni">
+      <span class="eyebrow">Evaluate <span class="phase-en">· Hodnocení</span></span>
+      <h2>Hodnocení a sebehodnocení</h2>
+      <p class="lede">Hodnoticí rámec platí pro celý předmět Serverové služby (4 kritéria); u dnešní kapitoly se promítá takto.</p>
+
+            <div class="rubric-grid">
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Teoretické znalosti</h4><span class="weight-badge">25 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — plete si FTP se SFTP a neví, že FTP je nešifrované.</li>
+            <li><b>Rozvíjející se</b> — ví, že FTP používá port 21, ale nerozliší řídicí a datové spojení ani aktivní a pasivní režim.</li>
+            <li><b>Očekávaná úroveň</b> — vysvětlí dvě spojení, kdo ji otevírá v aktivním a pasivním režimu, a proč je FTP nešifrované riziko.</li>
+            <li><b>Nad rámec</b> — přečte port z odpovědi <code>227</code>, zná <code>EPRT</code>/<code>EPSV</code> a FTPS podle RFC 4217.</li>
+          </ul>
+        </div>
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Praktická realizace</h4><span class="weight-badge">40 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — nainstaluje vsftpd, ale konfiguraci nedokončí nebo se klientem nepřipojí.</li>
+            <li><b>Rozvíjející se</b> — splní části A a B, v části C potřebuje vést; odpovědi serveru nečte.</li>
+            <li><b>Očekávaná úroveň</b> — splní A–C, výsledky ověří klientem a logem a zapíše kódy odpovědí (230, 530, 550).</li>
+            <li><b>Nad rámec</b> — vyřeší <code>500 OOPS</code> bez <code>allow_writeable_chroot</code> a ověří režimy v části D (<code>tcpdump</code>, <code>log_ftp_protocol</code>).</li>
+          </ul>
+        </div>
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Aplikace v praxi</h4><span class="weight-badge">20 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — nechá anonymní přístup se zápisem nebo zapisovatelný chroot.</li>
+            <li><b>Rozvíjející se</b> — zakáže zápis, ale nekontroluje práva souborů a adresářů.</li>
+            <li><b>Očekávaná úroveň</b> — nastaví jen čtení, chroot a práva anonymních souborů; po cvičení vrátí server do bezpečného stavu.</li>
+            <li><b>Nad rámec</b> — navrhne náhradu SFTP nebo FTPS a popíše rozsah pasivních portů pro firewall.</li>
+          </ul>
+        </div>
+        <div class="rubric-card">
+          <div class="rubric-card-head"><h4>Samostatnost a zapojení</h4><span class="weight-badge">15 %</span></div>
+          <ul class="level-list">
+            <li><b>Začínající</b> — potřebuje pomoc u každého kroku.</li>
+            <li><b>Rozvíjející se</b> — zvládne část A samostatně, část B s nápovědou.</li>
+            <li><b>Očekávaná úroveň</b> — pracuje samostatně, příkazy zadává ručně, nejasnosti hledá v <code>man vsftpd.conf</code> a <code>man ftp</code>.</li>
+            <li><b>Nad rámec</b> — pomůže spolužákovi najít příčinu chyby podle kódu odpovědi nebo logu.</li>
+          </ul>
+        </div>
+      </div>
+
+      <h3>Sebehodnocení před odevzdáním</h3>
+      <p class="lede" style="margin-bottom:.8rem;">Než úkol odevzdáte, zaškrtněte, co už bezpečně umíte:</p>
+      <ul class="checklist" id="eval-checklist">
+        <li><input type="checkbox" id="ev-1"><label for="ev-1">Umím vysvětlit dvě spojení FTP a rozdíl aktivního a pasivního režimu včetně toho, kdo spojení otevírá.</label></li>
+        <li><input type="checkbox" id="ev-2"><label for="ev-2">Umím nainstalovat vsftpd, ověřit běh služby a zjistit, že naslouchá na portu 21.</label></li>
+        <li><input type="checkbox" id="ev-3"><label for="ev-3">Umím nastavit volby <code>anonymous_enable</code>, <code>local_enable</code>, <code>write_enable</code> a <code>xferlog_enable</code> a vím, proč je nastavuji výslovně.</label></li>
+        <li><input type="checkbox" id="ev-4"><label for="ev-4">Umím vysvětlit chroot lokálního uživatele a proč domovský adresář nesmí být zapisovatelný (<code>500 OOPS</code>).</label></li>
+        <li><input type="checkbox" id="ev-5"><label for="ev-5">Umím se připojit klientem <code>ftp</code>, vypsat adresáře, stáhnout soubor a ověřit, že upload je odmítnut.</label></li>
+        <li><input type="checkbox" id="ev-6"><label for="ev-6">Umím přečíst kódy odpovědí (230, 530, 550) a najít <code>OK LOGIN</code>, <code>FAIL LOGIN</code> v <code>/var/log/vsftpd.log</code>.</label></li>
+        <li><input type="checkbox" id="ev-7"><label for="ev-7">Umím nastavit anonymní FTP jen pro čtení a ověřit práva souborů (<code>anon_world_readable_only</code>).</label></li>
+        <li><input type="checkbox" id="ev-8"><label for="ev-8">Umím vysvětlit, proč je FTP nešifrované riziko, a čím ho nahradit (SFTP, FTPS).</label></li>
+      </ul>
+      <div class="progress-row">
+        <div class="progress-track"><span id="eval-bar"></span></div>
+        <div class="progress-label" id="eval-label">0 / 8 zvládnuto</div>
+      </div>
+    </section>
+
+    <!-- REFLECT, DOCUMENT & SHARE -->
+    <section id="reflexe">
+      <span class="eyebrow">Reflect, Document &amp; Share <span class="phase-en">· průběžně</span></span>
+      <h2>Reflexe a sdílení</h2>
+      <p class="lede">Zapište si stručné odpovědi — jsou součástí vašeho portfolia a podkladem pro hodnocení.</p>
+      <div class="reflect-grid" id="reflect-grid"></div>
+      <div class="share-note">📎 Výpisy <code>systemctl status</code> a <code>ss</code>, výslednou konfiguraci, záznam relací <code>ftp</code> (kódy odpovědí), řádky <code>OK LOGIN</code> a <code>FAIL LOGIN</code> z logu, anonymní relaci a odpovědi na otázky části E ukládejte do sdílené složky týmu.</div>
+    </section>
+
+    <!-- SOURCES -->
+    <section id="zdroje">
+      <span class="eyebrow">Ověřené zdroje</span>
+      <h2>Zdroje</h2>
+      <p class="lede">Pouze zdroje ověřené podle pravidel z metodiky CBL — manuálové stránky vsftpd a použitých nástrojů, standardy IETF (RFC) a registr portů IANA.</p>
+      <div style="overflow-x:auto;">
+        <table class="src-table">
+          <thead><tr><th>Zdroj</th><th>Typ</th><th>Poznámka</th></tr></thead>
+          <tbody id="src-body"></tbody>
+        </table>
+      </div>
+    </section>
+
+    <footer class="pagefoot">
+      <span>Edu-Linux · Kapitola 14 · předmět Serverové služby, 4. ročník · SPŠ EI Ostrava</span>
+      <span id="foot-num"></span>
+    </footer>
+  </div>
+</div>
+
+<script>
+(function(){
+
+/* ==========================================================================
+   OBSAH KAPITOLY 14 — FTP
+   ========================================================================== */
+
+  // Pomocná funkce: převede prostý text příkazů na barevný terminálový blok.
+  //   řádek začínající "# "  = komentář (barevně)
+  //   řádek začínající "| "  = obsah konfiguračního souboru / ukázkový výstup (barevně, značka "| " se odstraní)
+  //   ostatní řádky           = příkazy
+  function esc(s){ return s.replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;"); }
+  function cmd(txt){
+    var out = txt.replace(/^\n/,"").replace(/\n$/,"").split("\n").map(function(l){
+      if(l === "#" || l.indexOf("# ") === 0) return '<span class="c">'+esc(l)+'</span>';
+      if(l === "|" || l.indexOf("| ") === 0) return '<span class="c">'+esc(l.slice(2))+'</span>';
+      return esc(l);
+    }).join("\n");
+    return '<pre class="cmdblock"><code>'+out+'</code></pre>';
+  }
+  // Vzorové odpovědi na vysvětlovací úkoly (zobrazí se spolu s řešením)
+  function answers(list){
+    return '<div class="model-answers"><p class="ma-head">Vzorové odpovědi</p><dl>' +
+      list.map(function(a){ return '<dt>'+a[0]+'</dt><dd>'+a[1]+'</dd>'; }).join("") + '</dl></div>';
+  }
+
+  var TOPIC = {
+    num: "14",
+    title: "FTP",
+    hours: "1 h",
+    ctLabel: "Edu-Linux · Serverové služby · Master Challenge Škola X"
+  };
+
+  var ENGAGE = {
+    bigIdea: "FTP přenáší soubory <b>dvěma spojeními</b>: řídicím (port 21) a datovým, které podle režimu otevírá server (aktivní režim) nebo klient (pasivní). Klasické FTP <b>nešifruje</b> — jméno, heslo i data jdou čitelně. Server <code>vsftpd</code> proto nasazujeme s omezeními: lokální uživatel zamčený v domovském adresáři, anonymní přístup jen pro čtení. Všechno se nastaví několika řádky v <code>/etc/vsftpd.conf</code> a ověří z Klienta.",
+    eq: "Jak provozovat server FTP tak, aby návštěvník bez účtu mohl jen číst veřejné soubory, uživatel s účtem nevyšel ze svého adresáře — a jak poznám z odpovědí serveru a z logu, co se stalo?",
+    challenge: "Na <b>Serveru</b> Školy X nainstalujte <code>vsftpd</code> a nastavte ho jen pro čtení lokálním uživatelem. Z <b>Klienta</b> ověřte výpis adresářů, stažení souboru a odmítnutý upload, vyzkoušejte špatné přihlášení. Pak povolte <b>anonymní přístup pouze pro čtení</b>, připravte veřejný adresář <code>pub</code> s testovacím souborem a ověřte, že anonym soubor stáhne, ale nic nenahraje. Pozorujte rozdíl mezi aktivním a pasivním režimem a vysvětlete, proč se FTP dnes nahrazuje SFTP."
+  };
+
+  var INVESTIGATE = {
+    guidingQuestions: [
+      "Proč má FTP dvě spojení a čím se liší aktivní a pasivní režim — kdo koho kontaktuje a co to znamená pro firewall?",
+      "Které volby v /etc/vsftpd.conf rozhodují o tom, kdo se smí přihlásit (anonymní, lokální) a co smí dělat (čtení, zápis)?",
+      "Co dělá chroot lokálnímu uživateli a proč vsftpd odmítne přihlášení, když je domovský adresář zapisovatelný?",
+      "Jak server ukáže, co se stalo — které kódy odpovědí (230, 530, 550) a které záznamy v /var/log/vsftpd.log?",
+      "Proč je klasické FTP nešifrované problém a čím ho nahradit (SFTP z kapitoly 13, FTPS)?"
+    ],
+    resources: [
+      {
+        title: "vsftpd.conf(5) — volby použité v hodině",
+        tag: "official",
+        items: [
+          "Výchozí hodnoty podle manuálu (Debian 13, vsftpd 3.0.5-0.2): <code>anonymous_enable=NO</code>, <code>local_enable=NO</code>, <code>write_enable=NO</code>, <code>chroot_local_user=NO</code>, <code>listen=NO</code>, <code>listen_ipv6=NO</code>, <code>pasv_enable=YES</code>, <code>port_enable=YES</code>. U <code>xferlog_enable</code> a <code>connect_from_port_20</code> je výchozí <code>NO</code>, vzorová konfigurace je zapíná.",
+          "<code>listen_ipv6</code>: „vsftpd will listen on an IPv6 socket instead of an IPv4 one.“ Vylučuje se s volbou <code>listen</code>.",
+          "Anonymní zápis: <code>anon_upload_enable</code>, <code>anon_mkdir_write_enable</code> a <code>anon_other_write_enable</code> jsou ve výchozím stavu <code>NO</code> a vyžadují <code>write_enable</code>. <code>anon_world_readable_only=YES</code> omezí anonyma na soubory čitelné pro všechny. <code>ftp_username</code> (výchozí <code>ftp</code>) je účet, pod kterým vsftpd anonyma obsluhuje.",
+          "Logování: <code>xferlog_enable</code> zapíná protokol; soubor určuje <code>vsftpd_log_file</code> (výchozí <code>/var/log/vsftpd.log</code>), pokud není nastaveno <code>xferlog_std_format</code>. <code>log_ftp_protocol=YES</code> zaznamená všechny příkazy a odpovědi (ladění).",
+          "Síť: <code>pasv_min_port</code> a <code>pasv_max_port</code> (výchozí <code>0</code> = libovolný port) vymezí rozsah pro firewall, <code>pasv_address</code> přepíše adresu v odpovědi <code>PASV</code>. <code>delay_failed_login</code> = 1 s, <code>max_login_fails</code> = 3.",
+          "Upozornění: volba <code>allow_writeable_chroot</code> není na této manuálové stránce ani v upstreamové dokumentaci popsána (ověřeno 23. 11. 2026), přesto ji program zná. Oficiální doporučení je jiné: <code>secure_chroot_dir</code> „should not be writable by the ftp user“.",
+          "<a href='https://manpages.debian.org/trixie/vsftpd/vsftpd.conf.5.en.html' target='_blank' rel='noopener'>manpages.debian.org/trixie/vsftpd/vsftpd.conf.5.en.html</a> · <a href='https://security.appspot.com/vsftpd/vsftpd_conf.html' target='_blank' rel='noopener'>security.appspot.com/vsftpd/vsftpd_conf.html</a>"
+        ]
+      },
+      {
+        title: "vsftpd(8) — spuštění démona",
+        tag: "official",
+        items: [
+          "vsftpd (Very Secure File Transfer Protocol Daemon) lze spouštět ze superserveru (inetd, xinetd) nebo jako samostatný démon; manuál doporučuje samostatný režim, který se zapne volbou <code>listen=YES</code>. Bez parametru čte <code>/etc/vsftpd.conf</code>. Debian spouští službu přes <code>vsftpd.service</code>.",
+          "<a href='https://manpages.debian.org/trixie/vsftpd/vsftpd.8.en.html' target='_blank' rel='noopener'>manpages.debian.org/trixie/vsftpd/vsftpd.8.en.html</a>"
+        ]
+      },
+      {
+        title: "ftp(1) — klient tnftp",
+        tag: "official",
+        items: [
+          "<code>-A</code> vynutí aktivní režim; <code>-p</code> povolí pasivní (příznak je označen jako zastaralý, protože pasivní režim je výchozí). Manuál: „tnftp now tries to use passive mode by default.“ Při neúspěchu přejde na aktivní. Proměnná <code>FTPMODE</code> výchozí chování přepíše. <code>-n</code> vypne automatické přihlášení.",
+          "Příkazy: <code>passive</code> přepíná režim, <code>quote</code> pošle serveru příkaz „verbatim“, <code>get</code>/<code>put</code>, <code>mget</code>/<code>mput</code>, <code>prompt</code>, <code>lcd</code>, <code>user</code>, <code>status</code>, <code>binary</code>, <code>hash</code>, <code>debug</code>, <code>bye</code>/<code>quit</code>.",
+          "<a href='https://manpages.debian.org/trixie/tnftp/ftp.1.en.html' target='_blank' rel='noopener'>manpages.debian.org/trixie/tnftp/ftp.1.en.html</a>"
+        ]
+      },
+      {
+        title: "RFC 959 — File Transfer Protocol",
+        tag: "official",
+        items: [
+          "Spojení: řídicí (příkazy a odpovědi) a datové. Výchozí datový port serveru je „adjacent to the control connection port“ (L−1, tedy 20). Příkaz <code>PORT h1,h2,h3,h4,p1,p2</code> určí adresu a port klienta; <code>PASV</code> přiměje server čekat na spojení a odpověď <code>227 Entering Passive Mode (h1,h2,h3,h4,p1,p2)</code> říká, kde.",
+          "Kódy: <code>220</code> služba připravena, <code>331</code> jméno přijato a čeká se na heslo, <code>230</code> přihlášen, <code>530</code> nepřihlášen, <code>150</code> otevírá se datové spojení, <code>226</code> uzavírá se datové spojení po úspěchu, <code>550</code> akce neprovedena, <code>421</code> služba nedostupná.",
+          "<a href='https://www.rfc-editor.org/rfc/rfc959.html' target='_blank' rel='noopener'>rfc-editor.org/rfc/rfc959</a>"
+        ]
+      },
+      {
+        title: "RFC 2428 — rozšíření FTP o IPv6 a NAT (EPRT, EPSV)",
+        tag: "official",
+        items: [
+          "<code>EPRT</code> nahrazuje <code>PORT</code>: nese protokol, adresu a port v jednom řetězci, např. <code>EPRT |2|1080::8:800:200C:417A|5282|</code>. <code>EPSV</code> nahrazuje <code>PASV</code>: server vrátí jen číslo portu v odpovědi <code>229 Entering Extended Passive Mode (|||port|)</code>, adresa je ta z řídicího spojení.",
+          "<a href='https://www.rfc-editor.org/rfc/rfc2428.html' target='_blank' rel='noopener'>rfc-editor.org/rfc/rfc2428</a>"
+        ]
+      },
+      {
+        title: "RFC 2577 — FTP Security Considerations",
+        tag: "official",
+        items: [
+          "Bounce attack: klient příkazem <code>PORT</code> přinutí server připojit se k cizí službě; doporučení: odmítat porty pod 1024, případně <code>PORT</code> zakázat. Hádání hesel: omezit počet pokusů na 3–5 a zdržet odpověď na špatné <code>PASS</code>. Standardní FTP posílá hesla čitelně. Anonymní přístup je riziko, pokud anonym čte celý systém nebo může zapisovat. Port stealing: předvídatelná čísla datových portů.",
+          "<a href='https://www.rfc-editor.org/rfc/rfc2577.html' target='_blank' rel='noopener'>rfc-editor.org/rfc/rfc2577</a>"
+        ]
+      },
+      {
+        title: "RFC 4217 a registr IANA — FTPS a čísla portů",
+        tag: "official",
+        items: [
+          "RFC 4217: FTP zabezpečené TLS nad RFC 2228. V explicitním režimu klient na portu 21 pošle <code>AUTH TLS</code> a server odpoví <code>234</code>; <code>PROT P</code> zapne šifrování dat.",
+          "IANA: <code>ftp-data 20/tcp</code>, <code>ftp 21/tcp</code>, <code>ftps-data 989/tcp</code>, <code>ftps 990/tcp</code>.",
+          "<a href='https://www.rfc-editor.org/rfc/rfc4217.html' target='_blank' rel='noopener'>rfc-editor.org/rfc/rfc4217</a> · <a href='https://www.iana.org/assignments/service-names-port-numbers?search=ftp' target='_blank' rel='noopener'>iana.org/assignments/service-names-port-numbers</a>"
+        ]
+      },
+      {
+        title: "ss(8) a tcpdump(1) — pozorování sítě",
+        tag: "official",
+        items: [
+          "<code>ss -tlnp</code>: <code>-t</code> TCP sokety, <code>-l</code> jen naslouchající, <code>-n</code> bez překladu jmen služeb (čísla portů), <code>-p</code> procesy, které sokety používají.",
+          "<code>tcpdump -i any -A -n 'tcp port 21'</code>: <code>-i any</code> zachytává na všech rozhraních (pseudo-rozhraní <code>any</code>), <code>-A</code> vypíše každý paket jako ASCII, <code>-n</code> nepřevádí adresy a porty na jména; filtr <code>tcp port 21</code> se řídí syntaxí pcap-filter(7).",
+          "<a href='https://man7.org/linux/man-pages/man8/ss.8.html' target='_blank' rel='noopener'>man7.org/linux/man-pages/man8/ss.8.html</a> · <a href='https://www.tcpdump.org/manpages/tcpdump.1.html' target='_blank' rel='noopener'>tcpdump.org/manpages/tcpdump.1.html</a>"
+        ]
+      }
+    ]
+  };
+
+  var QUIZ = [
+    {
+      q: "Kolik TCP spojení vznikne při stažení jednoho souboru přes FTP a na kterém portu je řídicí spojení?",
+      opts: ["Jedno, na portu 22", "Jedno, na portu 21", "Dvě: řídicí na portu 21 a datové (port podle režimu)", "Dvě, obě na portu 21"],
+      correct: 2,
+      explain: "FTP má řídicí spojení (příkazy a odpovědi, port 21) a pro každý přenos souboru nebo výpisu samostatné datové spojení. Naproti tomu SFTP z kapitoly 13 používá jedno spojení na portu 22."
+    },
+    {
+      q: "Kdo v <b>aktivním</b> režimu otevírá datové spojení?",
+      opts: ["Klient, na port 21 serveru", "Klient, na port, který oznámil server", "Server — z portu 20 na port, který klient oznámil příkazem PORT nebo EPRT", "Žádné datové spojení nevzniká, data jdou řídicím spojením"],
+      correct: 2,
+      explain: "V aktivním režimu klient pošle <code>PORT</code> (nebo <code>EPRT</code>) se svým portem a <b>server se k němu připojí</b> — typicky z portu 20. Proto aktivní režim často zablokuje firewall nebo NAT na straně klienta."
+    },
+    {
+      q: "Server odpověděl <code>227 Entering Passive Mode (192,168,1,1,156,64)</code>. Na který port se má klient připojit?",
+      opts: ["156", "64", "40000", "15664"],
+      correct: 2,
+      explain: "Port se skládá ze dvou čísel: 156 · 256 + 64 = 39936 + 64 = <b>40000</b>. Adresa je 192.168.1.1. Rozšířená odpověď <code>229 … (|||40000|)</code> by nesla jen číslo portu."
+    },
+    {
+      q: "Po zapnutí <code>chroot_local_user=YES</code> skončí přihlášení hláškou <code>500 OOPS: vsftpd: refusing to run with writable root inside chroot()</code>. Proč?",
+      opts: ["Uživatel je uveden v /etc/ftpusers", "Je zapnuto write_enable=NO", "Domovský adresář, který se stane kořenem chrootu, je pro uživatele zapisovatelný", "Chybí soubor /etc/pam.d/vsftpd"],
+      correct: 2,
+      explain: "vsftpd odmítne uzavřít uživatele do adresáře, do kterého může sám zapisovat. Kontroluje práva adresáře, ne volbu <code>write_enable</code>. Řešení: <code>chmod a-w</code> na domovský adresář a data v podadresáři."
+    },
+    {
+      q: "Anonymní uživatel vidí v <code>ls</code> soubor <code>skryty.txt</code>, ale <code>get</code> skončí <code>550 Failed to open file.</code>. Nejpravděpodobnější příčina?",
+      opts: ["Soubor nemá právo čtení pro ostatní a platí anon_world_readable_only=YES", "Je zakázáno anonymous_enable", "Je zablokovaný port 21", "Anonym nezadal heslo"],
+      correct: 0,
+      explain: "Anonym smí stahovat jen soubory čitelné pro všechny (výchozí <code>anon_world_readable_only=YES</code>). Soubor s právy 600 je ve výpisu vidět, ale otevřít ho nejde. Oprava: <code>chmod 644</code>."
+    },
+    {
+      q: "Co uvidí útočník, který na síti odposlouchává port 21 u klasického FTP?",
+      opts: ["Nic, řídicí spojení je šifrované", "Jen jméno uživatele", "Příkazy <code>USER</code> a <code>PASS</code> s heslem v čitelné podobě", "Jen obsah přenášených souborů"],
+      correct: 2,
+      explain: "Klasické FTP nešifruje řídicí ani datové spojení. Heslo je vidět v příkazu <code>PASS</code> (ověříte v části D příkazem <code>tcpdump</code>). Řešením je SFTP (kapitola 13) nebo FTPS."
+    }
+  ];
+
+  var ACT = [
+    {
+      num: "P", en: "Příprava · Klient + Server", title: "PŘÍPRAVA (doplněno)",
+      body: "<p>⏱ orientačně 3 min. Využijete stroje a síť z předchozích kapitol: <b>Server</b> 192.168.1.1, <b>Klient</b> 192.168.1.2. Pro FTP si na Serveru vytvoříte <b>samostatný účet</b> <code>ftpuser</code>. Účet <code>student</code> z kapitoly 13 nepoužívejte: v části A musíte uživateli odebrat právo zápisu do domovského adresáře a rozbili byste si <code>scp</code> a <code>sftp</code>.</p>",
+      checklist: [
+        "<b>P.1 (doplněno)</b> Na Klientovi ověř, že Server odpovídá na <code>ping</code>.",
+        "<b>P.2 (doplněno)</b> Na Serveru vytvoř účet <code>ftpuser</code> s heslem.",
+        "<b>P.3 (doplněno)</b> V jeho domovském adresáři vytvoř podadresář <code>files</code> a v něm textový soubor <code>a.txt</code>."
+      ],
+      extra: cmd(`
+# ===== P.1 – na Klientu =====
+ping -c 2 192.168.1.1
+
+# ===== P.2 – na Serveru =====
+sudo adduser ftpuser                   # zadejte heslo, ostatní údaje potvrďte Enterem
+
+# ===== P.3 – na Serveru =====
+sudo -u ftpuser mkdir /home/ftpuser/files
+echo "Ahoj z FTP serveru" | sudo -u ftpuser tee /home/ftpuser/files/a.txt
+sudo ls -l /home/ftpuser/files
+`) + answers([
+        ["Proč nový účet", "Kořenem chrootu v části A bude domovský adresář uživatele a vsftpd vyžaduje, aby do něj uživatel nemohl zapisovat. U účtu <code>student</code> by tím přestalo fungovat kopírování do <code>~</code> z kapitoly 13."]
+      ])
+    },
+    {
+      num: "A", en: "FTP server · Server", title: "ČÁST A – FTP SERVER",
+      body: "<p>⏱ orientačně 10 min. Pracujte na <b>Serveru</b>. Balík <code>vsftpd</code> se po instalaci sám spustí a povolí. Vzorový soubor <code>/etc/vsftpd.conf</code> už většinu voleb obsahuje, ale i když je výchozí hodnota stejná, <b>nastavte ji výslovně</b> — konfigurace pak sama dokumentuje záměr. Před úpravou udělejte zálohu. Formát řádku je <code>volba=hodnota</code> <b>bez mezer</b> kolem rovnítka. Po změně službu restartujte a vždy zkontrolujte, že naběhla.</p>",
+      checklist: [
+        "<b>A1 – Nainstalujte FTP server vsftpd.</b> — <b>A1.1</b> Nainstaluj balík <code>vsftpd</code>.",
+        "<b>A1.2</b> Ověř běh služby.",
+        "<b>A1.3</b> Zjisti, na jakém portu naslouchá.",
+        "<b>A2 – Základní konfigurace</b> — <b>A2.1 (doplněno)</b> Zálohuj <code>/etc/vsftpd.conf</code>.",
+        "<b>A2.2</b> Zakaž anonymní přístup.",
+        "<b>A2.3</b> Povol lokální uživatele.",
+        "<b>A2.4</b> Zakaž zápis.",
+        "<b>A2.5</b> Zapni logování.",
+        "<b>A2.6 (doplněno)</b> Zamkni lokální uživatele v domovském adresáři (<code>chroot</code>) a odeber domovskému adresáři <code>ftpuser</code> právo zápisu.",
+        "<b>A2.7 (doplněno)</b> Restartuj službu, ověř, že naběhla bez chyby, a zkontroluj výslednou konfiguraci bez komentářů."
+      ],
+      extra: cmd(`
+# ===== A1 – na Serveru =====
+sudo apt update
+sudo apt install vsftpd
+systemctl is-active vsftpd              # active
+systemctl is-enabled vsftpd             # enabled
+systemctl status vsftpd                 # Active: active (running)
+sudo ss -tlnp | grep vsftpd
+| LISTEN 0 32 [::]:21 [::]:* users:(("vsftpd",pid=…,fd=…))
+# adresa [::]:21 při listen_ipv6=YES, 0.0.0.0:21 při listen=YES – port je 21 v obou případech
+
+# ===== A2.1 – záloha =====
+sudo cp /etc/vsftpd.conf /etc/vsftpd.conf.bak
+
+# ===== A2.2–A2.6 – změňte (odkomentujte) tyto řádky, ostatní nechte =====
+sudoedit /etc/vsftpd.conf
+| listen=NO
+| listen_ipv6=YES
+| anonymous_enable=NO
+| local_enable=YES
+| write_enable=NO
+| xferlog_enable=YES
+| connect_from_port_20=YES
+| chroot_local_user=YES
+# listen a listen_ipv6 nesmí být YES zároveň – nechte hodnoty z balíku
+# chroot: domovský adresář nesmí být zapisovatelný, jinak "500 OOPS: ... writable root"
+sudo chmod a-w /home/ftpuser
+ls -ld /home/ftpuser                    # vlastník už nemá právo w
+
+# ===== A2.7 – restart a kontrola =====
+sudo systemctl restart vsftpd
+systemctl status vsftpd                 # active (running)
+sudo journalctl -u vsftpd -n 20         # případná chyba při startu
+sudo grep -vE '^[[:space:]]*(#|$)' /etc/vsftpd.conf     # jen aktivní řádky
+`) + answers([
+        ["A1.3 Port", "FTP používá řídicí port <b>21/tcp</b>. Příkaz <code>ss -tlnp</code> (iproute2, v Debianu je vždy) vypíše naslouchající TCP sokety: <code>-t</code> TCP, <code>-l</code> naslouchající, <code>-n</code> čísla místo jmen, <code>-p</code> procesy. Starší <code>netstat</code> je v balíku <code>net-tools</code>, který se běžně neinstaluje. Datové porty služba otevírá jen během přenosu."],
+        ["A2.2–A2.5 Volby", "<code>anonymous_enable=NO</code> zakáže anonyma, <code>local_enable=YES</code> povolí lokální účty (bez ní nejde přihlásit nikdo), <code>write_enable=NO</code> zakáže všechny příkazy měnící souborový systém, <code>xferlog_enable=YES</code> zapne log v <code>/var/log/vsftpd.log</code>. Výchozí hodnoty jsou podle manuálu <code>NO</code> u <code>anonymous_enable</code>, <code>local_enable</code>, <code>write_enable</code> a <code>xferlog_enable</code> — vzorový soubor z balíku je ale mění, proto je nastavujeme výslovně."],
+        ["A2.6 Chroot", "Kořenem chrootu je domovský adresář <code>ftpuser</code>. Je-li pro uživatele zapisovatelný, vsftpd odmítne přihlášení hláškou <code>500 OOPS: vsftpd: refusing to run with writable root inside chroot()</code> — i při <code>write_enable=NO</code>. Proto <code>chmod a-w</code> a data v podadresáři <code>files</code>. Nouzová volba <code>allow_writeable_chroot=YES</code> v programu existuje, manuál <code>vsftpd.conf(5)</code> ji ale nepopisuje, a zápisový adresář uvnitř chrootu je bezpečnostní riziko."]
+      ])
+    },
+    {
+      num: "B", en: "FTP klient · Klient", title: "ČÁST B – FTP KLIENT",
+      body: "<p>⏱ orientačně 8 min. Pracujte na <b>Klientovi</b>. Příkaz <code>ftp 192.168.1.1</code> se zeptá na jméno (nabízí vaše lokální — přepište na <code>ftpuser</code>) a heslo. Příkazy začínající <code>!</code> spouští klient lokálně. Po každém příkazu čtěte <b>kód odpovědi serveru</b>: říká, co se stalo (230 přihlášen, 530 nepřihlášen, 550 odmítnuto). Po <b>třech</b> neúspěšných přihlášeních server spojení zavře.</p>",
+      checklist: [
+        "<b>B1 – Nainstalujte FTP klienta a připojte se k serveru.</b> — <b>B1.1</b> Nainstaluj klienta <code>ftp</code> a připoj se k serveru jako <code>ftpuser</code>.",
+        "<b>B1.2</b> Vyzkoušej výpis adresářů (<code>pwd</code>, <code>ls</code>, <code>cd files</code>, <code>ls</code>).",
+        "<b>B1.3 (doplněno)</b> Stáhni <code>a.txt</code> do domovského adresáře na klientu a ověř jeho obsah.",
+        "<b>B1.4</b> Ověř nemožnost uploadu.",
+        "<b>B1.5 (doplněno)</b> Na Serveru najdi v <code>/var/log/vsftpd.log</code> řádky <code>OK LOGIN</code> a <code>OK DOWNLOAD</code> — ověříš tak zapnuté logování.",
+        "<b>B2 – Otestujte chování při chybném přihlášení.</b> — <b>B2.1</b> Přihlas se záměrně špatným heslem a zapiš odpověď serveru.",
+        "<b>B2.2 (doplněno)</b> Zkus se přihlásit jako <code>root</code> (příkaz <code>user root</code>) a vysvětli odpověď (<code>/etc/ftpusers</code>).",
+        "<b>B2.3</b> Přihlas se po neúspěchu správným heslem příkazem <code>user ftpuser</code>, bez nového připojení.",
+        "<b>B2.4 (doplněno)</b> Najdi na Serveru v logu řádky <code>FAIL LOGIN</code>."
+      ],
+      extra: cmd(`
+# ===== B1.1 – na Klientu =====
+sudo apt install ftp
+ftp 192.168.1.1
+| Connected to 192.168.1.1.
+| 220 (vsFTPd 3.0.5)
+| Name (192.168.1.1:student): ftpuser
+| 331 Please specify the password.
+| Password:
+| 230 Login successful.
+| Remote system type is UNIX.
+| Using binary mode to transfer files.
+# --- dále příkazy zadávané na promptu ftp> ---
+
+# ===== B1.2 – výpis =====
+pwd                       # Remote directory: /   (chroot: kořen je domov ftpuser)
+ls                        # podadresář files
+cd files
+ls                        # a.txt
+
+# ===== B1.3 – stažení =====
+lcd ~                     # sem se uloží stažený soubor
+get a.txt
+!cat a.txt                # ! = příkaz na klientu: Ahoj z FTP serveru
+
+# ===== B1.4 – nahrání musí selhat =====
+put a.txt nahrano.txt
+| 550 Permission denied.
+mkdir novy
+| 550 Permission denied.
+ls                        # nahrano.txt ani novy nevznikly
+bye
+
+# ===== B1.5 – na Serveru =====
+sudo tail -n 5 /var/log/vsftpd.log
+| … [pid 637] [ftpuser] OK LOGIN: Client "192.168.1.2"
+| … [pid 639] [ftpuser] OK DOWNLOAD: Client "192.168.1.2", "/files/a.txt", 19 bytes, …
+
+# ===== B2 – na Klientu =====
+ftp 192.168.1.1
+| Name (192.168.1.1:student): ftpuser
+| Password:                 # záměrně špatné heslo
+| 530 Login incorrect.
+| Login failed.
+user root                   # B2.2: i se správným heslem root by byl odmítnut
+| 530 Login incorrect.
+user ftpuser                # B2.3: nové přihlášení bez nového připojení
+| Password:                 # správné heslo
+| 230 Login successful.
+bye
+
+# ===== B2.2 a B2.4 – na Serveru =====
+grep -v '^#' /etc/ftpusers              # root, daemon, bin, sys, ...
+sudo grep 'FAIL LOGIN' /var/log/vsftpd.log
+| … [pid 644] [ftpuser] FAIL LOGIN: Client "192.168.1.2"
+| … [pid 648] [root] FAIL LOGIN: Client "192.168.1.2"
+`) + answers([
+        ["B1.4 Upload", "<code>550 Permission denied.</code> — při <code>write_enable=NO</code> server odmítne každý příkaz, který mění souborový systém (nahrání, vytvoření adresáře). Ověřte výpisem <code>ls</code>, že <code>nahrano.txt</code> ani <code>novy</code> na serveru nevznikly."],
+        ["B2 Chybné přihlášení", "<code>530 Login incorrect.</code> — přihlášení selhalo. Stejné hlášení dostanete i pro účet <code>root</code>: je v <code>/etc/ftpusers</code> a PAM (<code>pam_listfile</code>) ho odmítne i se správným heslem. Server před hlášením počká <code>delay_failed_login</code> = 1 s a po <code>max_login_fails</code> = 3 neúspěších spojení zavře. V logu je každý pokus jako <code>FAIL LOGIN</code>."],
+        ["B1.2 Číselné UID", "Ve výpisu <code>ls</code> vsftpd ukazuje číselné UID a GID vlastníka, ne jména — uvnitř chrootu by je ani nešlo přeložit."]
+      ])
+    },
+    {
+      num: "C", en: "Anonymní FTP · Server + Klient", title: "ČÁST C – ANONYMNÍ FTP",
+      body: "<p>⏱ orientačně 9 min. Na <b>Serveru</b> povolíte anonymní přístup <b>pouze pro čtení</b> a připravíte adresář a soubory, na <b>Klientovi</b> ho otestujete. Anonymní přihlášení vsftpd vyřizuje sám: jméno <code>anonymous</code> (nebo <code>ftp</code>), heslo je libovolné. Kořenem anonyma je domovský adresář systémového uživatele <code>ftp</code> — zjistíte ho příkazem <code>getent passwd ftp</code> (v Debianu <code>/srv/ftp</code>). Do tohoto adresáře nesmí uživatel <code>ftp</code> zapisovat, veřejné soubory proto patří do podadresáře <code>pub</code>.</p>",
+      checklist: [
+        "<b>C1 – Povolte anonymní FTP přístup pouze pro čtení.</b> — <b>C1.1</b> Zapni <code>anonymous_enable=YES</code>; <code>write_enable</code> zůstává <code>NO</code>.",
+        "<b>C1.2 (doplněno)</b> Anonymní zápis výslovně zakaž: <code>anon_upload_enable</code>, <code>anon_mkdir_write_enable</code> a <code>anon_other_write_enable</code> nastav na <code>NO</code>.",
+        "<b>C1.3</b> Restartuj službu a ověř, že běží.",
+        "<b>C2 – Připravte adresář a testovací soubor.</b> — <b>C2.1</b> Zjisti kořenový adresář anonyma a vytvoř v něm adresář <code>pub</code>.",
+        "<b>C2.2</b> Vytvoř v <code>pub</code> soubor <code>test.txt</code> čitelný pro všechny.",
+        "<b>C2.3 (doplněno)</b> Vytvoř v <code>pub</code> ještě soubor <code>skryty.txt</code> s právy <code>600</code> — uvidíš, jak se chová čitelnost pro anonyma.",
+        "<b>C2.4 (doplněno)</b> Ověř, že kořen anonyma vlastní <code>root</code> a není zapisovatelný pro skupinu ani ostatní.",
+        "<b>C3 – Otestujte anonymní přihlášení z klienta.</b> — <b>C3.1</b> Přihlas se jménem <code>anonymous</code> a libovolnou e-mailovou adresou jako heslem, zjisti <code>pwd</code>.",
+        "<b>C3.2</b> Vypiš <code>pub</code> a stáhni <code>test.txt</code>.",
+        "<b>C3.3 (doplněno)</b> Zkus stáhnout <code>skryty.txt</code>, nahrát soubor, vytvořit adresář a přejít do <code>/etc</code>; zapiš všechny odpovědi serveru.",
+        "<b>C3.4 (doplněno)</b> Na Serveru najdi v logu přihlášení anonyma a zadané „heslo“."
+      ],
+      extra: cmd(`
+# ===== C1 – na Serveru =====
+sudoedit /etc/vsftpd.conf
+| anonymous_enable=YES
+| write_enable=NO
+| anon_upload_enable=NO
+| anon_mkdir_write_enable=NO
+| anon_other_write_enable=NO
+sudo systemctl restart vsftpd
+systemctl is-active vsftpd              # active
+
+# ===== C2 – na Serveru =====
+getent passwd ftp
+| ftp:x:…:…:ftp daemon,,,:/srv/ftp:/usr/sbin/nologin
+sudo install -d -m 755 /srv/ftp/pub
+echo "Verejny soubor" | sudo tee /srv/ftp/pub/test.txt
+sudo chmod 644 /srv/ftp/pub/test.txt
+echo "tajny" | sudo tee /srv/ftp/pub/skryty.txt
+sudo chmod 600 /srv/ftp/pub/skryty.txt
+ls -ld /srv/ftp                         # vlastník root, bez w pro skupinu a ostatní
+ls -l /srv/ftp/pub
+| -rw------- 1 root root  6 … skryty.txt
+| -rw-r--r-- 1 root root 15 … test.txt
+
+# ===== C3 – na Klientu =====
+ftp 192.168.1.1
+| Name (192.168.1.1:student): anonymous
+| 331 Please specify the password.
+| Password:                 # např. student@vyuka.cz – nic se neověřuje
+| 230 Login successful.
+pwd                         # Remote directory: /
+ls                          # pub
+cd pub
+ls                          # skryty.txt i test.txt jsou vidět
+lcd ~
+get test.txt
+!cat test.txt               # Verejny soubor
+get skryty.txt
+| 550 Failed to open file.
+put test.txt nahrano.txt
+| 550 Permission denied.
+mkdir novy
+| 550 Permission denied.
+cd /etc
+| 550 Failed to change directory.
+bye
+
+# ===== C3.4 – na Serveru =====
+sudo grep '\\[ftp\\]' /var/log/vsftpd.log | tail
+| … [pid 742] [ftp] OK LOGIN: Client "192.168.1.2", anon password "student@vyuka.cz"
+| … [pid 744] [ftp] OK DOWNLOAD: Client "192.168.1.2", "/pub/test.txt", 15 bytes, …
+| … [pid 744] [ftp] FAIL DOWNLOAD: Client "192.168.1.2", "/pub/skryty.txt", …
+`) + answers([
+        ["C2.1 Kořen anonyma", "Anonym pracuje jako systémový uživatel <code>ftp</code> a jeho kořenem je jeho domovský adresář z <code>/etc/passwd</code> (v Debianu <code>/srv/ftp</code>). Volba <code>anon_root</code> by ho přesměrovala jinam, tady není třeba. Adresář vlastní root a nikdo jiný do něj nezapisuje; je-li pro uživatele <code>ftp</code> zapisovatelný, přihlášení skončí <code>500 OOPS: vsftpd: refusing to run with writable root inside chroot()</code>."],
+        ["C2.3 + C3.3 Čitelnost", "Výchozí <code>anon_world_readable_only=YES</code> dovolí anonymovi stahovat jen soubory čitelné pro všechny. <code>skryty.txt</code> (600) je ve výpisu vidět, ale <code>get</code> skončí <code>550 Failed to open file.</code>. <code>test.txt</code> (644) se stáhne. V logu je to <code>OK DOWNLOAD</code> a <code>FAIL DOWNLOAD</code>."],
+        ["C3.3 Zápis a pohyb", "<code>put</code> a <code>mkdir</code> skončí <code>550 Permission denied.</code>, protože <code>write_enable=NO</code> a všechny volby <code>anon_*</code> jsou <code>NO</code>. <code>cd /etc</code> skončí <code>550 Failed to change directory.</code>: anonym je zavřen v <code>/srv/ftp</code> a „/“ pro něj znamená právě tento adresář (obr. 2)."],
+        ["C3.1 Heslo anonyma", "Server heslo nijak neověřuje. Zvykem je e-mailová adresa; vsftpd ji jen zapíše do logu (<code>anon password \"…\"</code>). Přihlásit se lze i jménem <code>ftp</code>."]
+      ])
+    },
+    {
+      num: "D", en: "Doplněno · aktivní × pasivní", title: "ČÁST D – AKTIVNÍ A PASIVNÍ REŽIM (doplněno)",
+      body: "<p>⏱ orientačně 4 min, nad rámec původního zadání. První cíl cvičení — rozdíl mezi aktivním a pasivním režimem — se v částech A až C neověřuje, proto ho doplňujeme. Pracujte na <b>Klientovi</b> jako anonym nebo <code>ftpuser</code>. Klient <code>ftp</code> začíná v pasivním režimu; příkaz <code>passive</code> režim přepíná a vypíše jeho stav. Položky D4 a D5 jsou nad rámec hodiny (domů nebo při zbylém čase).</p>",
+      checklist: [
+        "<b>D1 (doplněno)</b> Přihlas se a proveď <code>ls</code> v pasivním režimu. Zapiš odpověď serveru před výpisem (kód 229) a číslo portu.",
+        "<b>D2 (doplněno)</b> Přepni klienta příkazem <code>passive</code> do aktivního režimu a proveď <code>ls</code>. Zapiš odpověď serveru (200 EPRT).",
+        "<b>D3 (doplněno)</b> Vrať pasivní režim, pošli <code>quote PASV</code> a z odpovědi 227 spočítej port (p1·256 + p2).",
+        "<b>D4 (nad rámec)</b> Na Serveru dočasně zapni <code>log_ftp_protocol=YES</code>, proveď <code>ls</code> v obou režimech a v logu najdi příkazy <code>EPSV</code> a <code>EPRT</code>. Pak volbu vrať na <code>NO</code>.",
+        "<b>D5 (nad rámec)</b> Na Serveru spusť <code>tcpdump</code> na portu 21, na Klientu se přihlas a v zachyceném provozu najdi příkazy <code>USER</code> a <code>PASS</code> s heslem v čitelné podobě."
+      ],
+      extra: cmd(`
+# ===== D1 – na Klientu, pasivní režim (výchozí) =====
+ftp 192.168.1.1                 # přihlaste se
+ls
+| 229 Entering Extended Passive Mode (|||40123|)        # číslo portu bude jiné
+| 150 Here comes the directory listing.
+| 226 Directory send OK.
+
+# ===== D2 – aktivní režim =====
+passive
+| Passive mode: off; fallback to active mode: off.
+ls
+| 200 EPRT command successful. Consider using EPSV.
+| 150 Here comes the directory listing.
+| 226 Directory send OK.
+
+# ===== D3 – PASV =====
+passive
+| Passive mode: on; fallback to active mode: on.
+quote PASV
+| 227 Entering Passive Mode (192,168,1,1,156,64).
+# port = 156 * 256 + 64 = 40000 (číslice budou jiné)
+
+# ===== D4 – na Serveru =====
+sudoedit /etc/vsftpd.conf       # přidejte řádek: log_ftp_protocol=YES
+sudo systemctl restart vsftpd
+# na Klientu: ls v pasivním i aktivním režimu (příkaz passive přepíná)
+sudo grep -aE 'EPRT|EPSV' /var/log/vsftpd.log
+| … [ftpuser] FTP command: Client "192.168.1.2", "EPRT |1|192.168.1.2|47565|"
+| … [ftpuser] FTP command: Client "192.168.1.2", "EPSV"
+# po pozorování volbu odstraňte (nebo nastavte NO) a službu restartujte
+
+# ===== D5 – na Serveru =====
+sudo apt install tcpdump
+sudo tcpdump -i any -A -n 'tcp port 21'
+# na Klientu: ftp 192.168.1.1 a přihlásit se; na Serveru zastavit Ctrl+C
+| … FTP: USER ftpuser
+| … FTP: PASS <vaše heslo>
+| … FTP: 230 Login successful.
+`) + answers([
+        ["D1–D3 Pozorování", "V pasivním režimu server odpoví <code>229</code> (nebo <code>227</code>) a oznámí port, ke kterému se klient připojí. V aktivním klient pošle <code>EPRT</code> (starší <code>PORT</code>) se svou adresou a portem a <b>server se připojí k němu</b>; odpověď je <code>200</code>. Port z <code>227 … (192,168,1,1,156,64)</code> je 156 · 256 + 64 = 40000."],
+        ["D4 Protokol", "S <code>log_ftp_protocol=YES</code> zapíše vsftpd každý příkaz a odpověď řídicího spojení. Heslo v příkazu <code>PASS</code> v logu zamění za <code>&lt;password&gt;</code>. Volba je jen pro ladění, protože log narůstá."],
+        ["D5 Odposlech", "<code>USER</code> i <code>PASS</code> putují jako čitelný text — kdokoli na trase heslo přečte. Totéž platí pro obsah souborů v datovém spojení. Pomůže jen šifrování: SFTP (kapitola 13) nebo FTPS."]
+      ])
+    },
+    {
+      num: "E", en: "Doplněno · vysvětlení a úklid", title: "ČÁST E – ZÁVĚREČNÉ OTÁZKY A ÚKLID (doplněno)",
+      body: "<p>⏱ orientačně 3 min, případně dokončit doma. Odpovězte vlastními slovy, 2–4 věty, a zapište do protokolu. Poslední položka vrací server do bezpečného stavu: nešifrovanou službu s anonymním přístupem nenechávejte běžet bez důvodu.</p>",
+      checklist: [
+        "<b>E1 (doplněno)</b> Vysvětli rozdíl mezi aktivním a pasivním režimem FTP: kdo otevírá které spojení a co to znamená pro firewall.",
+        "<b>E2 (doplněno)</b> Které volby jsi nastavil, aby server byl jen pro čtení a lokální uživatel nevyšel z domovského adresáře? Co by se stalo bez nich?",
+        "<b>E3 (doplněno)</b> Proč se FTP dnes nahrazuje SFTP nebo FTPS?",
+        "<b>E4 (doplněno)</b> Vrať server do bezpečného stavu: vypni anonymní přístup (<code>anonymous_enable=NO</code>) a ověř, že se anonym nepřihlásí; nepotřebuješ-li FTP dál, službu vypni."
+      ],
+      extra: cmd(`
+# ===== E4 – na Serveru =====
+sudoedit /etc/vsftpd.conf               # anonymous_enable=NO
+sudo systemctl restart vsftpd
+# na Klientu: ftp 192.168.1.1, jméno anonymous → přihlášení musí selhat
+# nepotřebujete-li FTP dál, vypněte službu i její spuštění po startu:
+sudo systemctl disable --now vsftpd
+systemctl is-active vsftpd              # inactive
+`) + answers([
+        ["E1 Aktivní × pasivní", "V aktivním režimu klient oznámí svůj port (<code>PORT</code>/<code>EPRT</code>) a <b>server</b> otevře datové spojení k němu — klientův firewall nebo NAT ho obvykle zahodí. V pasivním režimu server oznámí port (<code>PASV</code>/<code>EPSV</code>) a datové spojení otevře <b>klient</b>; firewall serveru musí propustit port 21 a rozsah pasivních portů (<code>pasv_min_port</code>–<code>pasv_max_port</code>). Proto se na síti s firewallem používá hlavně pasivní režim."],
+        ["E2 Omezení", "<code>write_enable=NO</code> — server nic nezapisuje, <code>local_enable=YES</code> — přihlásí se jen účty s heslem, <code>anonymous_enable</code> — anonym jen v části C a bez zápisu (<code>anon_*=NO</code>), <code>anon_world_readable_only=YES</code> — jen veřejně čitelné soubory, <code>chroot_local_user=YES</code> a domov bez práva zápisu — uživatel nevidí zbytek systému. Bez chrootu by lokální uživatel mohl <code>cd /</code> a číst všechno, co povolují práva souborů. Bez <code>write_enable=NO</code> by šlo nahrávat a mazat."],
+        ["E3 Proč SFTP", "FTP posílá jméno, heslo i data čitelně (RFC 2577), má dvě spojení, která komplikují firewall a NAT, a vyžaduje samostatnou službu. SFTP běží uvnitř SSH: jedno šifrované spojení na portu 22, stejné klíče a ověření jako při správě serveru. FTPS přidá TLS k FTP, ale dvě spojení zůstanou."]
+      ])
+    }
+  ];
+
+  var ARTIFACT_TEXT = "Protokol „FTP na Serveru Školy X“ — výpisy: systemctl status vsftpd a ss -tlnp (port 21), výsledná konfigurace (grep -vE '^[[:space:]]*(#|$)'), záznam relace ftp (pwd, ls, get, odmítnutý put → 550), špatné přihlášení (530) a řádky OK LOGIN / FAIL LOGIN z /var/log/vsftpd.log, anonymní relace (pub/test.txt, 550 u skryty.txt, put a cd /etc), pozorování aktivního a pasivního režimu. K tomu odpovědi na část E.";
+
+  var REFLECT = [
+    "Jak byste spolužákovi vysvětlili, kdo otevírá které spojení v aktivním a pasivním režimu — a který z nich se lépe prosazuje přes firewall?",
+    "Co by se mohlo stát, kdybyste nechali zapnuté anonymní nahrávání a zapisovatelný adresář na serveru dostupném z internetu?",
+    "Které kódy odpovědí (230, 530, 550) a které záznamy v logu vám v cvičení nejvíc pomohly najít příčinu chyby?",
+    "Kdy byste dnes zvolili FTP, kdy FTPS a kdy SFTP — a jak byste to vysvětlili vedení Školy X?"
+  ];
+
+  var SOURCES = [
+    {title:"vsftpd.conf(5) — Debian 13 (trixie), vsftpd 3.0.5-0.2", url:"https://manpages.debian.org/trixie/vsftpd/vsftpd.conf.5.en.html", tag:"official", note:"Výchozí hodnoty a popis voleb: anonymous_enable, local_enable, write_enable, anon_*, chroot_local_user, xferlog_enable, vsftpd_log_file, log_ftp_protocol, pasv_*, listen, listen_ipv6."},
+    {title:"vsftpd.conf — upstreamová dokumentace vsftpd", url:"https://security.appspot.com/vsftpd/vsftpd_conf.html", tag:"official", note:"Potvrzení výchozích hodnot a umístění logu /var/log/vsftpd.log od autora programu."},
+    {title:"vsftpd(8) — Debian 13 (trixie)", url:"https://manpages.debian.org/trixie/vsftpd/vsftpd.8.en.html", tag:"official", note:"Samostatný režim (listen=YES) a výchozí konfigurační soubor /etc/vsftpd.conf."},
+    {title:"ftp(1) — tnftp, Debian 13 (trixie)", url:"https://manpages.debian.org/trixie/tnftp/ftp.1.en.html", tag:"official", note:"Volby -A, -p, -n, výchozí pasivní režim a příkazy passive, quote, get, put, lcd, user, prompt."},
+    {title:"RFC 959 — File Transfer Protocol", url:"https://www.rfc-editor.org/rfc/rfc959.html", tag:"official", note:"Řídicí a datové spojení, PORT, PASV, odpovědní kódy."},
+    {title:"RFC 2428 — FTP Extensions for IPv6 and NATs", url:"https://www.rfc-editor.org/rfc/rfc2428.html", tag:"official", note:"EPRT a EPSV, odpověď 229."},
+    {title:"RFC 2577 — FTP Security Considerations", url:"https://www.rfc-editor.org/rfc/rfc2577.html", tag:"official", note:"Bounce attack, hádání hesel, čitelná hesla, anonymní přístup, port stealing."},
+    {title:"RFC 4217 — Securing FTP with TLS", url:"https://www.rfc-editor.org/rfc/rfc4217.html", tag:"official", note:"FTPS: AUTH TLS, PROT P."},
+    {title:"IANA — Service Name and Transport Protocol Port Number Registry", url:"https://www.iana.org/assignments/service-names-port-numbers?search=ftp", tag:"official", note:"Porty ftp-data 20, ftp 21, ftps-data 989, ftps 990."},
+    {title:"ss(8) — iproute2", url:"https://man7.org/linux/man-pages/man8/ss.8.html", tag:"official", note:"Volby -t, -l, -n, -p pro výpis naslouchajících soketů."},
+    {title:"tcpdump(1)", url:"https://www.tcpdump.org/manpages/tcpdump.1.html", tag:"official", note:"Volby -i any, -A, -n a filtr podle portu."}
+  ];
+
+
+/* ==========================================================================
+   VYKRESLENÍ
+   ========================================================================== */
+
+  document.getElementById("ct-label").textContent = TOPIC.ctLabel;
+  document.getElementById("h1-title").textContent = "Operační systém Linux — " + TOPIC.title;
+  document.title = TOPIC.num + " " + TOPIC.title + " · Operační systém Linux";
+  document.getElementById("foot-num").textContent = "Kapitola " + TOPIC.num;
+
+  var chipRow = document.getElementById("chip-row");
+  chipRow.innerHTML =
+    '<span class="chip"><span class="dot"></span>Kapitola ' + TOPIC.num + '</span>' +
+    '<span class="chip">' + TOPIC.hours + '</span>' +
+    '<span class="chip">Engage → Investigate → Act → Evaluate</span>';
+
+  // subnav (6 sekcí — vč. Hodnocení)
+  var SECTIONS = [
+    {id:"vyzva", num:"01", label:"Výzva"},
+    {id:"zkoumani", num:"02", label:"Zkoumání"},
+    {id:"reseni", num:"03", label:"Řešení"},
+    {id:"hodnoceni", num:"04", label:"Hodnocení"},
+    {id:"reflexe", num:"05", label:"Reflexe"},
+    {id:"zdroje", num:"06", label:"Zdroje"}
+  ];
+  var subnav = document.getElementById("subnav");
+  SECTIONS.forEach(function(s){
+    var a = document.createElement("a");
+    a.href = "#" + s.id;
+    a.dataset.target = s.id;
+    a.innerHTML = '<span class="num">'+s.num+'</span>'+s.label;
+    subnav.appendChild(a);
+  });
+
+  // engage card
+  var eCard = document.getElementById("engage-card");
+  eCard.innerHTML =
+    '<div class="row"><span class="label">Big Idea</span><span class="val">'+ENGAGE.bigIdea+'</span></div>' +
+    '<div class="row"><span class="label">Essential Question</span><span class="val"><b>'+ENGAGE.eq+'</b></span></div>' +
+    '<div class="row"><span class="label">Challenge</span><span class="val">'+ENGAGE.challenge+'</span></div>';
+
+  // guiding questions
+  var gqEl = document.getElementById("gq-list");
+  INVESTIGATE.guidingQuestions.forEach(function(q){
+    var li = document.createElement("li");
+    li.textContent = q;
+    gqEl.appendChild(li);
+  });
+
+  // resources
+  var resEl = document.getElementById("resources");
+  INVESTIGATE.resources.forEach(function(r){
+    var det = document.createElement("details");
+    det.className = "cheat";
+    var tagHtml = r.tag === "official"
+      ? '<span class="src-tag official">Oficiální</span>'
+      : '<span class="src-tag doc">Materiál školy</span>';
+    det.innerHTML =
+      '<summary>'+r.title+tagHtml+'</summary>' +
+      '<div class="cheat-body"><ul>' + r.items.map(function(i){return '<li>'+i+'</li>';}).join("") + '</ul></div>';
+    resEl.appendChild(det);
+  });
+
+  // quiz
+  var quizBody = document.getElementById("quiz-body");
+  var quizProgress = document.getElementById("quiz-progress");
+  var qCorrect = 0;
+  function updateQuizProgress(){
+    quizProgress.textContent = qCorrect + " / " + QUIZ.length + " správně";
+  }
+  QUIZ.forEach(function(item, qi){
+    var qDiv = document.createElement("div");
+    qDiv.className = "q";
+    var optsHtml = item.opts.map(function(o, oi){
+      return '<button type="button" class="opt" data-qi="'+qi+'" data-oi="'+oi+'">'+o+'</button>';
+    }).join("");
+    qDiv.innerHTML =
+      '<div class="q-text">'+(qi+1)+'. '+item.q+'</div>' +
+      '<div class="opts">'+optsHtml+'</div>' +
+      '<div class="explain" id="explain-'+qi+'">'+item.explain+'</div>';
+    quizBody.appendChild(qDiv);
+  });
+  updateQuizProgress();
+
+  quizBody.addEventListener("click", function(e){
+    var btn = e.target.closest(".opt");
+    if(!btn) return;
+    var qi = +btn.dataset.qi, oi = +btn.dataset.oi;
+    var qDiv = btn.closest(".q");
+    if(qDiv.dataset.answered) return;
+    qDiv.dataset.answered = "1";
+    var buttons = qDiv.querySelectorAll(".opt");
+    buttons.forEach(function(b){ b.disabled = true; });
+    if(oi === QUIZ[qi].correct){
+      btn.classList.add("correct");
+      qCorrect++;
+    } else {
+      btn.classList.add("wrong");
+      buttons[QUIZ[qi].correct].classList.add("correct");
+    }
+    qDiv.querySelector(".explain").classList.add("show");
+    updateQuizProgress();
+  });
+
+  function wrapSolution(html){
+    // Skryje blok s Linux příkazy za rozklikávací "Zobrazit řešení" — student má úkol
+    // nejdřív zkusit vyřešit sám, příkazy slouží jen ke kontrole/nápovědě.
+    if(!html) return "";
+    return '<details class="solution"><summary>Zobrazit řešení</summary><div class="solution-body">'+html+'</div></details>';
+  }
+
+  // ACT phases
+  var actEl = document.getElementById("act-phases");
+  ACT.forEach(function(phase){
+    var div = document.createElement("div");
+    div.className = "act-phase";
+    var itemsHtml = phase.checklist.map(function(c, ci){
+      var id = "chk-"+phase.num+"-"+ci;
+      return '<li><input type="checkbox" id="'+id+'"><label for="'+id+'">'+c+'</label></li>';
+    }).join("");
+    div.innerHTML =
+      '<div class="act-phase-head"><span class="ap-num">'+phase.num+'</span><h4>'+phase.title+'</h4><span class="ap-en">'+phase.en+'</span></div>' +
+      '<div class="act-phase-body">'+phase.body+'<ul class="checklist">'+itemsHtml+'</ul>'+wrapSolution(phase.extra)+'</div>';
+    actEl.appendChild(div);
+  });
+
+  var actBar = document.getElementById("act-bar");
+  var actLabel = document.getElementById("act-label");
+  function updateActProgress(){
+    var boxes = actEl.querySelectorAll('input[type=checkbox]');
+    var done = 0;
+    boxes.forEach(function(b){
+      var li = b.closest("li");
+      if(b.checked){ done++; li.classList.add("done"); } else { li.classList.remove("done"); }
+    });
+    var pct = boxes.length ? Math.round(done/boxes.length*100) : 0;
+    actBar.style.width = pct + "%";
+    actLabel.textContent = done + " / " + boxes.length + " kroků hotovo";
+  }
+  actEl.addEventListener("change", function(e){
+    if(e.target.type === "checkbox") updateActProgress();
+  });
+  updateActProgress();
+
+  document.getElementById("artifact-text").textContent = ARTIFACT_TEXT;
+
+  // hodnocení — sebehodnocení checklist
+  var evalEl = document.getElementById("eval-checklist");
+  var evalBar = document.getElementById("eval-bar");
+  var evalLabel = document.getElementById("eval-label");
+  function updateEvalProgress(){
+    var boxes = evalEl.querySelectorAll('input[type=checkbox]');
+    var done = 0;
+    boxes.forEach(function(b){
+      var li = b.closest("li");
+      if(b.checked){ done++; li.classList.add("done"); } else { li.classList.remove("done"); }
+    });
+    var pct = boxes.length ? Math.round(done/boxes.length*100) : 0;
+    evalBar.style.width = pct + "%";
+    evalLabel.textContent = done + " / " + boxes.length + " zvládnuto";
+  }
+  evalEl.addEventListener("change", function(e){
+    if(e.target.type === "checkbox") updateEvalProgress();
+  });
+  updateEvalProgress();
+
+  // reflect
+  var refEl = document.getElementById("reflect-grid");
+  REFLECT.forEach(function(q, i){
+    var div = document.createElement("div");
+    div.className = "reflect-q";
+    div.innerHTML = '<p class="rq-text">'+(i+1)+'. '+q+'</p><textarea placeholder="Vaše odpověď…"></textarea>';
+    refEl.appendChild(div);
+  });
+
+  // sources
+  var srcBody = document.getElementById("src-body");
+  SOURCES.forEach(function(s){
+    var tr = document.createElement("tr");
+    var tagHtml = s.tag === "official"
+      ? '<span class="src-tag official">Oficiální</span>'
+      : '<span class="src-tag doc">Materiál školy</span>';
+    tr.innerHTML =
+      '<td><a href="'+s.url+'" target="_blank" rel="noopener">'+s.title+'</a></td>' +
+      '<td>'+tagHtml+'</td>' +
+      '<td>'+s.note+'</td>';
+    srcBody.appendChild(tr);
+  });
+
+  // scrollspy
+  var navLinks = subnav.querySelectorAll("a");
+  var sectionEls = SECTIONS.map(function(s){ return document.getElementById(s.id); });
+  function setActive(id){
+    navLinks.forEach(function(a){ a.classList.toggle("active", a.dataset.target === id); });
+  }
+  if("IntersectionObserver" in window){
+    var io = new IntersectionObserver(function(entries){
+      entries.forEach(function(entry){
+        if(entry.isIntersecting){ setActive(entry.target.id); }
+      });
+    }, {rootMargin: "-45% 0px -50% 0px", threshold: 0});
+    sectionEls.forEach(function(el){ if(el) io.observe(el); });
+  }
+  setActive("vyzva");
+
+  // Tlačítka „Zastavit animaci“ — SMIL animace v SVG (pauseAnimations/unpauseAnimations).
+  var reduce = window.matchMedia && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  document.querySelectorAll(".svg-figure").forEach(function(fig){
+    var svg = fig.querySelector("svg"), btn = fig.querySelector(".anim-toggle");
+    if(!svg || !btn || !svg.pauseAnimations) { if(btn) btn.style.display = "none"; return; }
+    function set(paused){
+      if(paused){ svg.pauseAnimations(); btn.textContent = "▶ Spustit animaci"; }
+      else { svg.unpauseAnimations(); btn.textContent = "⏸ Zastavit animaci"; }
+      btn.setAttribute("aria-pressed", paused ? "true" : "false");
+    }
+    btn.addEventListener("click", function(){ set(!svg.animationsPaused()); });
+    if(reduce) set(true);
+  });
+
+})();
+</script>
+<script src="../assets/tuxik-agent.js" defer></script>
+</body>
+</html>
